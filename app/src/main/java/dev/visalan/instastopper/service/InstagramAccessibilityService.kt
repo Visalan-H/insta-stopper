@@ -25,7 +25,7 @@ import dev.visalan.instastopper.overlay.BlockOverlay
 class InstagramAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private val engine = GuardEngine { System.currentTimeMillis() }
+    private val engine = GuardEngine(clock = { System.currentTimeMillis() })
     private var state: GuardState = GuardState.Idle
     private lateinit var overlay: BlockOverlay
     private lateinit var audioFocus: AudioFocusController
@@ -110,7 +110,9 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private fun perform(effect: GuardEffect) {
         when (effect) {
-            GuardEffect.ShowOverlay -> overlay.show()
+            is GuardEffect.ShowOverlay -> overlay.show()
+            GuardEffect.ShowPhraseError -> Unit
+            is GuardEffect.PersistGuardState -> Unit
             GuardEffect.HideOverlay -> overlay.hide()
             GuardEffect.RequestAudioFocus -> audioFocus.request()
             GuardEffect.ReleaseAudioFocus -> audioFocus.release()
