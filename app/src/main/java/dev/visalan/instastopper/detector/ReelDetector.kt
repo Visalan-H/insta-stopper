@@ -39,15 +39,19 @@ object InstagramReelRules {
 }
 
 object ReelDetector {
-    fun isReel(snapshot: ScreenSnapshot): Boolean {
-        if (snapshot.packageName != InstagramReelRules.PACKAGE_NAME) return false
-        val ids = HashSet<String>()
-        collectViewIds(snapshot.root, ids)
-        return InstagramReelRules.PLAYER_PAGER_ID in ids
+    /**
+     * The live screen path. [hasVisibleViewId] answers whether a node with that id is on screen,
+     * so the service can ask Android directly instead of copying the whole tree.
+     * A player hidden behind another screen does not count.
+     */
+    fun isReel(packageName: String?, hasVisibleViewId: (String) -> Boolean): Boolean {
+        if (packageName != InstagramReelRules.PACKAGE_NAME) return false
+        return hasVisibleViewId(InstagramReelRules.PLAYER_PAGER_ID)
     }
 
-    private fun collectViewIds(node: SnapshotNode, into: MutableSet<String>) {
-        node.viewId?.let(into::add)
-        node.children.forEach { collectViewIds(it, into) }
-    }
+    fun isReel(snapshot: ScreenSnapshot): Boolean =
+        isReel(snapshot.packageName) { id -> snapshot.root.hasVisible(id) }
+
+    private fun SnapshotNode.hasVisible(id: String): Boolean =
+        (viewId == id && isVisibleToUser) || children.any { it.hasVisible(id) }
 }

@@ -10,6 +10,7 @@ data class SnapshotNode(
     val text: String? = null,
     val contentDescription: String? = null,
     val isSelected: Boolean = false,
+    val isVisibleToUser: Boolean = true,
     val children: List<SnapshotNode> = emptyList(),
 )
 

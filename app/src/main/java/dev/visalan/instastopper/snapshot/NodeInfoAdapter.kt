@@ -30,6 +30,7 @@ object NodeInfoAdapter {
             text = node.text?.toString(),
             contentDescription = node.contentDescription?.toString(),
             isSelected = node.isSelected,
+            isVisibleToUser = node.isVisibleToUser,
             children = children,
         )
     }

@@ -210,8 +210,13 @@ class InstagramAccessibilityService : AccessibilityService() {
             GuardEvent.InstagramLeftForeground
         } else {
             try {
-                val snapshot = NodeInfoAdapter.toSnapshot(root)
-                if (ReelDetector.isReel(snapshot)) GuardEvent.ReelScreenShown else GuardEvent.ReelScreenGone
+                val reel = ReelDetector.isReel(root.packageName?.toString()) { id ->
+                    val found = root.findAccessibilityNodeInfosByViewId(id)
+                    val visible = found.any { it.isVisibleToUser }
+                    found.forEach { it.recycle() }
+                    visible
+                }
+                if (reel) GuardEvent.ReelScreenShown else GuardEvent.ReelScreenGone
             } finally {
                 root.recycle()
             }
