@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Insta Stopper</string>
+    <string name="accessibility_service_description">Watches Instagram screens so the app can tell when you are in Reels. It reads only Instagram, and nothing leaves your phone.</string>
 </resources>
