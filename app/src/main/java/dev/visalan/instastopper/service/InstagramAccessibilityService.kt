@@ -173,6 +173,9 @@ class InstagramAccessibilityService : AccessibilityService() {
                 handler.postDelayed(evaluateRunnable, RECHECK_MS)
             }
             GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
+            is GuardEffect.RecordStat,
+            is GuardEffect.ReelSessionStarted,
+            is GuardEffect.ReelSessionEnded -> Unit
         }
     }
 

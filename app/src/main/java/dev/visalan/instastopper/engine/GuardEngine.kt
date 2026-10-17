@@ -1,5 +1,6 @@
 package dev.visalan.instastopper.engine
 
+import dev.visalan.instastopper.stats.StatKind
 import kotlin.random.Random
 
 fun interface Clock {
@@ -25,6 +26,9 @@ sealed interface GuardEffect {
     data object ReleaseAudioFocus : GuardEffect
     data object ShowPhraseError : GuardEffect
     data class PersistGuardState(val passUntil: Long) : GuardEffect
+    data class RecordStat(val kind: StatKind, val at: Long) : GuardEffect
+    data class ReelSessionStarted(val at: Long) : GuardEffect
+    data class ReelSessionEnded(val at: Long) : GuardEffect
 }
 
 sealed interface GuardState {
@@ -47,8 +51,43 @@ class GuardEngine(
     private val random: Random = Random.Default,
 ) {
     private var lastPhrase: String? = null
+    private var sessionOpen = false
 
-    fun handle(state: GuardState, event: GuardEvent): Transition = when (state) {
+    fun handle(state: GuardState, event: GuardEvent): Transition {
+        val t = step(state, event)
+        val extra = statEffects(state, event, t)
+        return if (extra.isEmpty()) t else t.copy(effects = t.effects + extra)
+    }
+
+    private fun statEffects(before: GuardState, event: GuardEvent, after: Transition): List<GuardEffect> {
+        val now = clock.nowMs()
+        val out = mutableListOf<GuardEffect>()
+        if (event == GuardEvent.ReelScreenShown && !sessionOpen) {
+            sessionOpen = true
+            out += GuardEffect.ReelSessionStarted(now)
+        }
+        if (after.effects.any { it is GuardEffect.ShowOverlay }) {
+            out += GuardEffect.RecordStat(StatKind.BLOCKED, now)
+        }
+        if (before is GuardState.Blocked && event == GuardEvent.LeaveTapped) {
+            out += GuardEffect.RecordStat(StatKind.LEFT, now)
+        }
+        if (before is GuardState.Blocked && event is GuardEvent.PhraseSubmitted &&
+            after.state is GuardState.Passed
+        ) {
+            out += GuardEffect.RecordStat(StatKind.TYPED_PAST, now)
+        }
+        val ends = event == GuardEvent.ReelScreenGone ||
+            event == GuardEvent.InstagramLeftForeground ||
+            event == GuardEvent.ScreenOff
+        if (ends && sessionOpen) {
+            sessionOpen = false
+            out += GuardEffect.ReelSessionEnded(now)
+        }
+        return out
+    }
+
+    private fun step(state: GuardState, event: GuardEvent): Transition = when (state) {
         GuardState.Idle -> whenIdle(state, event)
         is GuardState.Blocked -> whenBlocked(state, event)
         is GuardState.Leaving -> whenLeaving(state, event)

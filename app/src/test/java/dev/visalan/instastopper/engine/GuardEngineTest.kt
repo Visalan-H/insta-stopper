@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.visalan.instastopper.stats.StatKind
 import kotlin.random.Random
 
 class GuardEngineTest {
@@ -17,7 +18,7 @@ class GuardEngineTest {
         for (e in events) {
             val t = engine.handle(state, e)
             state = t.state
-            effects += t.effects
+            effects += t.effects.filterNot { it is GuardEffect.RecordStat || it is GuardEffect.ReelSessionStarted || it is GuardEffect.ReelSessionEnded }
         }
         return state to effects
     }
@@ -205,5 +206,76 @@ class GuardEngineTest {
             assertTrue(p, p.split(" ").size in 5..9)
             assertTrue(p, p.all { it.code in 32..126 })
         }
+    }
+}
+
+class GuardEngineStatsTest {
+    private var now = 1_000L
+    private val engine = GuardEngine({ now }, Random(42))
+
+    private fun run(start: GuardState, vararg events: GuardEvent): Pair<GuardState, List<GuardEffect>> {
+        var state = start
+        val effects = mutableListOf<GuardEffect>()
+        for (e in events) {
+            val t = engine.handle(state, e)
+            state = t.state
+            effects += t.effects
+        }
+        return state to effects
+    }
+
+    private fun stats(effects: List<GuardEffect>) =
+        effects.filter { it is GuardEffect.RecordStat || it is GuardEffect.ReelSessionStarted || it is GuardEffect.ReelSessionEnded }
+
+    @Test fun blockRecordsBlockedAndStartsSession() {
+        val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenShown)
+        assertEquals(
+            listOf(GuardEffect.ReelSessionStarted(now), GuardEffect.RecordStat(StatKind.BLOCKED, now)),
+            stats(effects),
+        )
+    }
+
+    @Test fun leaveRecordsLeft() {
+        val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenShown, GuardEvent.LeaveTapped)
+        assertTrue(GuardEffect.RecordStat(StatKind.LEFT, now) in effects)
+    }
+
+    @Test fun correctPhraseRecordsTypedPast() {
+        val blocked = run(GuardState.Idle, GuardEvent.ReelScreenShown).first as GuardState.Blocked
+        val (_, effects) = run(blocked, GuardEvent.PhraseSubmitted(blocked.phrase))
+        assertEquals(listOf<GuardEffect>(GuardEffect.RecordStat(StatKind.TYPED_PAST, now)), stats(effects))
+    }
+
+    @Test fun wrongPhraseRecordsNothing() {
+        val blocked = run(GuardState.Idle, GuardEvent.ReelScreenShown).first
+        val (_, effects) = run(blocked, GuardEvent.PhraseSubmitted("nope"))
+        assertEquals(emptyList<GuardEffect>(), stats(effects))
+    }
+
+    @Test fun sessionDoesNotDoubleStart() {
+        val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenShown, GuardEvent.ReelScreenShown)
+        assertEquals(1, effects.count { it is GuardEffect.ReelSessionStarted })
+    }
+
+    @Test fun sessionStartsDuringPass() {
+        val passed = GuardState.Passed(until = now + 100_000, reelShowing = false)
+        val (_, effects) = run(passed, GuardEvent.ReelScreenShown)
+        assertEquals(listOf<GuardEffect>(GuardEffect.ReelSessionStarted(now)), stats(effects))
+    }
+
+    @Test fun eachEndTriggerClosesSession() {
+        for (end in listOf(GuardEvent.ReelScreenGone, GuardEvent.InstagramLeftForeground, GuardEvent.ScreenOff)) {
+            val e = GuardEngine({ now }, Random(1))
+            val shown = e.handle(GuardState.Idle, GuardEvent.ReelScreenShown)
+            now += 5_000
+            val t = e.handle(shown.state, end)
+            assertTrue("$end", GuardEffect.ReelSessionEnded(now) in t.effects)
+            assertEquals("$end again", 0, e.handle(t.state, end).effects.count { it is GuardEffect.ReelSessionEnded })
+        }
+    }
+
+    @Test fun endWithoutOpenSessionEmitsNothing() {
+        val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenGone)
+        assertEquals(emptyList<GuardEffect>(), stats(effects))
     }
 }
