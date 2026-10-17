@@ -21,6 +21,13 @@ import dev.visalan.instastopper.engine.GuardEngine
 import dev.visalan.instastopper.engine.GuardEvent
 import dev.visalan.instastopper.engine.GuardState
 import dev.visalan.instastopper.overlay.BlockOverlay
+import dev.visalan.instastopper.engine.PersistedGuard
+import dev.visalan.instastopper.persistence.GuardStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class InstagramAccessibilityService : AccessibilityService() {
 
@@ -29,6 +36,8 @@ class InstagramAccessibilityService : AccessibilityService() {
     private var state: GuardState = GuardState.Idle
     private lateinit var overlay: BlockOverlay
     private lateinit var audioFocus: AudioFocusController
+    private lateinit var guardStore: GuardStore
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val evaluateRunnable = Runnable { evaluate() }
 
@@ -48,6 +57,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         overlay = BlockOverlay(this) { dispatch(GuardEvent.LeaveTapped) }
         audioFocus = AudioFocusController(this)
+        guardStore = GuardStore(this)
+        loadPersistedGuard()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter(ACTION_DUMP)
@@ -61,8 +72,17 @@ class InstagramAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Resume an unexpired pass after a restart. Only seeds while the engine is still idle. */
+    private fun loadPersistedGuard() {
+        ioScope.launch {
+            val seeded = guardStore.load().initialState(System.currentTimeMillis())
+            handler.post { if (state == GuardState.Idle) state = seeded }
+        }
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        ioScope.cancel()
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
         try {
@@ -112,7 +132,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         when (effect) {
             is GuardEffect.ShowOverlay -> overlay.show()
             GuardEffect.ShowPhraseError -> Unit
-            is GuardEffect.PersistGuardState -> Unit
+            is GuardEffect.PersistGuardState ->
+                ioScope.launch { guardStore.save(PersistedGuard(effect.passUntil)) }
             GuardEffect.HideOverlay -> overlay.hide()
             GuardEffect.RequestAudioFocus -> audioFocus.request()
             GuardEffect.ReleaseAudioFocus -> audioFocus.release()
