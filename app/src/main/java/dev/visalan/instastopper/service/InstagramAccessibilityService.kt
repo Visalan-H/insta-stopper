@@ -41,6 +41,29 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private val evaluateRunnable = Runnable { evaluate() }
 
+    private var instagramForeground = false
+    private var ticking = false
+
+    /** Lets a pass that runs out mid-reel bring the overlay back. */
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (!instagramForeground) {
+                ticking = false
+                return
+            }
+            dispatch(GuardEvent.Tick(System.currentTimeMillis()))
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun updateTicking(foreground: Boolean) {
+        instagramForeground = foreground
+        if (foreground && !ticking) {
+            ticking = true
+            handler.postDelayed(tickRunnable, TICK_MS)
+        }
+    }
+
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             dispatch(GuardEvent.ScreenOff)
@@ -83,6 +106,7 @@ class InstagramAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         ioScope.cancel()
+        instagramForeground = false
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
         try {
@@ -119,6 +143,7 @@ class InstagramAccessibilityService : AccessibilityService() {
                 root.recycle()
             }
         }
+        updateTicking(event != GuardEvent.InstagramLeftForeground)
         dispatch(event)
     }
 
@@ -173,5 +198,6 @@ class InstagramAccessibilityService : AccessibilityService() {
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val DEBOUNCE_MS = 300L
         private const val RECHECK_MS = 600L
+        private const val TICK_MS = 15_000L
     }
 }
