@@ -78,7 +78,11 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        overlay = BlockOverlay(this) { dispatch(GuardEvent.LeaveTapped) }
+        overlay = BlockOverlay(
+            this,
+            onLeave = { dispatch(GuardEvent.LeaveTapped) },
+            onSubmit = { dispatch(GuardEvent.PhraseSubmitted(it)) },
+        )
         audioFocus = AudioFocusController(this)
         guardStore = GuardStore(this)
         loadPersistedGuard()
@@ -155,8 +159,8 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private fun perform(effect: GuardEffect) {
         when (effect) {
-            is GuardEffect.ShowOverlay -> overlay.show()
-            GuardEffect.ShowPhraseError -> Unit
+            is GuardEffect.ShowOverlay -> overlay.show(effect.phrase)
+            GuardEffect.ShowPhraseError -> overlay.showError()
             is GuardEffect.PersistGuardState ->
                 ioScope.launch { guardStore.save(PersistedGuard(effect.passUntil)) }
             GuardEffect.HideOverlay -> overlay.hide()
