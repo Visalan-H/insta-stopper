@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     var showStats by remember { mutableStateOf(false) }
                     BackHandler(enabled = showSetup) { showSetup = false }
                     BackHandler(enabled = showStats) { showStats = false }
-                    Column(Modifier.statusBarsPadding()) {
+                    Column(Modifier.systemBarsPadding()) {
                         if (showStats) {
                             StatsScreen(resumeCount) { showStats = false }
                         } else if (showSetup) {
@@ -66,7 +68,10 @@ class MainActivity : ComponentActivity() {
 private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: () -> Unit) {
     val context = LocalContext.current
     val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         Text("Insta Stopper", style = MaterialTheme.typography.headlineMedium)
         if (!enabled) {
             Card(
