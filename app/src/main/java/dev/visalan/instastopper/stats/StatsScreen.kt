@@ -85,7 +85,8 @@ fun periodStatsFlow(
         StatsReport.buckets(
             first, count, zone,
             events.map { StatEventRecord(StatKind.valueOf(it.kind), it.at) },
-            sessions.map { ReelSessionRecord(it.startAt, it.endAt) },
+            // An open session ends at its last heartbeat, so a killed service cannot inflate minutes.
+            sessions.map { ReelSessionRecord(it.startAt, it.endAt ?: it.lastSeenAt) },
             now,
         )
     }

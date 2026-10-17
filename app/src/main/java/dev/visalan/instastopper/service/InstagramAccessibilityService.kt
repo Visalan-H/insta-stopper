@@ -74,7 +74,9 @@ class InstagramAccessibilityService : AccessibilityService() {
                 ticking = false
                 return
             }
-            dispatch(GuardEvent.Tick(System.currentTimeMillis()))
+            val now = System.currentTimeMillis()
+            dispatch(GuardEvent.Tick(now))
+            statsWrite { stats.heartbeat(now) }
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -109,7 +111,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         audioFocus = AudioFocusController(this)
         guardStore = GuardStore(this)
         stats = StatsRecorder(StatsDatabase.get(this).dao())
-        statsWrite { stats.recoverFromCrash() }
+        statsWrite { stats.recoverAbandonedSessions() }
         loadPersistedGuard()
         observeProtection()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))

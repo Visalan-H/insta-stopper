@@ -23,6 +23,8 @@ data class ReelSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startAt: Long,
     val endAt: Long?,
+    /** Updated every few seconds while open, so a killed service still leaves a usable end. */
+    val lastSeenAt: Long = startAt,
 )
 
 @Dao
@@ -36,9 +38,12 @@ interface StatsDao {
     @Query("UPDATE reel_session SET endAt = :endAt WHERE endAt IS NULL")
     suspend fun closeOpenSessions(endAt: Long)
 
-    /** After a crash an open session has no real end. Count nothing rather than inflate. */
-    @Query("UPDATE reel_session SET endAt = startAt WHERE endAt IS NULL")
-    suspend fun voidOpenSessions()
+    @Query("UPDATE reel_session SET lastSeenAt = :at WHERE endAt IS NULL")
+    suspend fun touchOpenSessions(at: Long)
+
+    /** A killed service leaves sessions open. End them where they were last seen, not now. */
+    @Query("UPDATE reel_session SET endAt = lastSeenAt WHERE endAt IS NULL")
+    suspend fun closeAbandonedSessions()
 
     @Query("SELECT * FROM stat_event WHERE at >= :from AND at < :to")
     fun eventsBetween(from: Long, to: Long): Flow<List<StatEventEntity>>
