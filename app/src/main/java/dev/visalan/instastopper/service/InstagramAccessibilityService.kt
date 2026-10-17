@@ -123,6 +123,12 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     /** While paused or off, drop every event and clear anything already on screen. */
     private fun suspendGuard() {
+        // Run a leave through the engine first, so an open reel session gets closed and recorded.
+        if (::stats.isInitialized) {
+            engine.handle(state, GuardEvent.InstagramLeftForeground).effects
+                .filterIsInstance<GuardEffect.ReelSessionEnded>()
+                .forEach(::perform)
+        }
         state = GuardState.Idle
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
