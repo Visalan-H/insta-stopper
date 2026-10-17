@@ -58,9 +58,14 @@ class InstagramAccessibilityService : AccessibilityService() {
     private var instagramForeground = false
     private var ticking = false
 
-    /** Lets a pass that runs out mid-reel bring the overlay back. */
+    /**
+     * Lets a pass that runs out mid-reel bring the overlay back. It also re-checks the screen,
+     * because the service hears nothing once you switch to another app, so leaving Instagram
+     * would otherwise keep a reel session open.
+     */
     private val tickRunnable = object : Runnable {
         override fun run() {
+            evaluate()
             if (!instagramForeground) {
                 ticking = false
                 return
@@ -254,6 +259,6 @@ class InstagramAccessibilityService : AccessibilityService() {
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val DEBOUNCE_MS = 300L
         private const val RECHECK_MS = 600L
-        private const val TICK_MS = 15_000L
+        private const val TICK_MS = 5_000L
     }
 }
