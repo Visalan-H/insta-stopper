@@ -36,9 +36,6 @@ object InstagramReelRules {
 
     /** The player is a reel when this id is present. */
     const val PLAYER_PAGER_ID = "$PACKAGE_NAME:id/clips_viewer_view_pager"
-
-    /** Reel if the pager is present and at least one of these also is. Empty means pager alone. */
-    val SUPPORTING_IDS: Set<String> = emptySet()
 }
 
 object ReelDetector {
@@ -46,9 +43,7 @@ object ReelDetector {
         if (snapshot.packageName != InstagramReelRules.PACKAGE_NAME) return false
         val ids = HashSet<String>()
         collectViewIds(snapshot.root, ids)
-        if (InstagramReelRules.PLAYER_PAGER_ID !in ids) return false
-        val supporting = InstagramReelRules.SUPPORTING_IDS
-        return supporting.isEmpty() || supporting.any { it in ids }
+        return InstagramReelRules.PLAYER_PAGER_ID in ids
     }
 
     private fun collectViewIds(node: SnapshotNode, into: MutableSet<String>) {
