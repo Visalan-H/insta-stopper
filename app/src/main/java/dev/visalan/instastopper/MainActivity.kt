@@ -31,6 +31,7 @@ import dev.visalan.instastopper.setup.SetupScreen
 import dev.visalan.instastopper.setup.isAccessibilityEnabled
 import dev.visalan.instastopper.stats.StatsScreen
 import dev.visalan.instastopper.ui.ProtectionPanel
+import dev.visalan.instastopper.ui.theme.InstaStopperTheme
 
 class MainActivity : ComponentActivity() {
     private var resumeCount by mutableIntStateOf(0)
@@ -38,8 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
+            InstaStopperTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var showSetup by remember { mutableStateOf(false) }
                     var showStats by remember { mutableStateOf(false) }
                     BackHandler(enabled = showSetup) { showSetup = false }
