@@ -196,6 +196,12 @@ class GuardEngineTest {
         }
     }
 
+    @Test fun phraseMatchIgnoresPunctuation() {
+        val withComma = GuardState.Blocked("Another reel will fix everything, surely")
+        val (state, _) = run(withComma, GuardEvent.PhraseSubmitted("another reel will fix everything surely"))
+        assertTrue(state is GuardState.Passed)
+    }
+
     @Test fun phraseMatchIgnoresCaseAndWhitespace() {
         val (state, _) = run(blocked, GuardEvent.PhraseSubmitted("  i AM   choosing to  waste my evening \n"))
         assertTrue(state is GuardState.Passed)
