@@ -22,6 +22,7 @@ import dev.visalan.instastopper.engine.GuardEvent
 import dev.visalan.instastopper.engine.GuardState
 import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.engine.PersistedGuard
+import dev.visalan.instastopper.engine.Protection
 import dev.visalan.instastopper.persistence.GuardStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class InstagramAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val engine = GuardEngine(clock = { System.currentTimeMillis() })
     private var state: GuardState = GuardState.Idle
+    private var protection: Protection = Protection.Active
     private lateinit var overlay: BlockOverlay
     private lateinit var audioFocus: AudioFocusController
     private lateinit var guardStore: GuardStore
@@ -100,6 +102,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         stats = StatsRecorder(StatsDatabase.get(this).dao())
         statsWrite { stats.recoverFromCrash() }
         loadPersistedGuard()
+        observeProtection()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter(ACTION_DUMP)
@@ -110,6 +113,24 @@ class InstagramAccessibilityService : AccessibilityService() {
                 registerReceiver(dumpReceiver, filter)
             }
             Log.i(TAG, "Debug dump ready. Send broadcast $ACTION_DUMP")
+        }
+    }
+
+    /** While paused or off, drop every event and clear anything already on screen. */
+    private fun suspendGuard() {
+        state = GuardState.Idle
+        if (::overlay.isInitialized) overlay.hide()
+        if (::audioFocus.isInitialized) audioFocus.release()
+    }
+
+    private fun observeProtection() {
+        ioScope.launch {
+            guardStore.protection.collect { mode ->
+                handler.post {
+                    protection = mode
+                    if (mode.effective(System.currentTimeMillis()) != Protection.Active) suspendGuard()
+                }
+            }
         }
     }
 
@@ -171,6 +192,10 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatch(event: GuardEvent) {
+        if (protection.effective(System.currentTimeMillis()) != Protection.Active) {
+            suspendGuard()
+            return
+        }
         val transition = engine.handle(state, event)
         state = transition.state
         transition.effects.forEach(::perform)
