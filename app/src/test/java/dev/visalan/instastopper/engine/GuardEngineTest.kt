@@ -44,19 +44,19 @@ class GuardEngineTest {
         assertEquals(emptyList<GuardEffect>(), effects)
     }
 
-    @Test fun leaveHidesOverlayReleasesFocusAndPressesBack() {
+    @Test fun leaveHidesOverlayAndPressesBackButKeepsFocus() {
         val (state, effects) = run(blocked, GuardEvent.LeaveTapped)
         assertEquals(GuardState.Leaving(1, now), state)
         assertEquals(
-            listOf(GuardEffect.HideOverlay, GuardEffect.ReleaseAudioFocus, GuardEffect.PressBack),
+            listOf(GuardEffect.HideOverlay, GuardEffect.PressBack),
             effects,
         )
     }
 
-    @Test fun reelGoneAfterBackFinishesQuietly() {
+    @Test fun reelGoneAfterBackReleasesFocus() {
         val (state, effects) = run(GuardState.Leaving(1, now), GuardEvent.ReelScreenGone)
         assertEquals(GuardState.Idle, state)
-        assertEquals(emptyList<GuardEffect>(), effects)
+        assertEquals(listOf(GuardEffect.ReleaseAudioFocus), effects)
     }
 
     @Test fun backRetriesWhileReelStillShowing() {
@@ -90,7 +90,8 @@ class GuardEngineTest {
         }
         assertEquals(GuardState.Idle, state)
         assertEquals(3, effects.count { it == GuardEffect.PressBack })
-        assertEquals(GuardEffect.PressHome, effects.last())
+        assertTrue(GuardEffect.PressHome in effects)
+        assertEquals(GuardEffect.ReleaseAudioFocus, effects.last())
     }
 
     @Test fun reelGoneWhileBlockedHidesOverlayAndReleasesFocus() {
