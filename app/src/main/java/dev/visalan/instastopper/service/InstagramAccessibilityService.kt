@@ -176,6 +176,11 @@ class InstagramAccessibilityService : AccessibilityService() {
     @Suppress("DEPRECATION") // recycle() still matters on API 26 to 32
     private fun evaluate() {
         val root = rootInActiveWindow
+        // While the phrase field has focus, the active window is our own overlay, not a sign Instagram left.
+        if (root?.packageName?.toString() == packageName) {
+            root.recycle()
+            return
+        }
         val event = if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE) {
             // The service only hears Instagram, so no Instagram window means it left.
             GuardEvent.InstagramLeftForeground
