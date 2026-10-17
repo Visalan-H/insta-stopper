@@ -1,0 +1,13 @@
+{"packageName":"com.instagram.android","root":{"viewId":"com.instagram.android:id/action_bar_root","className":"android.widget.FrameLayout","children":[
+{"viewId":"com.instagram.android:id/clips_viewer_container","className":"android.widget.FrameLayout","children":[
+ {"viewId":"com.instagram.android:id/clips_viewer_view_pager","className":"androidx.viewpager2.widget.ViewPager2","children":[
+  {"viewId":"com.instagram.android:id/clips_video_container","className":"android.widget.FrameLayout"},
+  {"viewId":"com.instagram.android:id/clips_ufi_component","className":"android.widget.LinearLayout","children":[
+   {"viewId":"com.instagram.android:id/like_button","className":"android.widget.ImageView","contentDescription":"Like"},
+   {"viewId":"com.instagram.android:id/comment_button","className":"android.widget.ImageView","contentDescription":"Comment"}]}]}]},
+{"viewId":"com.instagram.android:id/tab_bar","className":"android.widget.LinearLayout","children":[
+ {"viewId":"com.instagram.android:id/feed_tab","className":"android.widget.FrameLayout","contentDescription":"Home","isSelected":false},
+ {"viewId":"com.instagram.android:id/clips_tab","className":"android.widget.FrameLayout","contentDescription":"Reels","isSelected":false},
+ {"viewId":"com.instagram.android:id/direct_tab","className":"android.widget.FrameLayout","contentDescription":"Messages","isSelected":false},
+ {"viewId":"com.instagram.android:id/search_tab","className":"android.widget.FrameLayout","contentDescription":"Search and explore","isSelected":true},
+ {"viewId":"com.instagram.android:id/profile_tab","className":"android.widget.FrameLayout","contentDescription":"Profile","isSelected":false}]}]}}
