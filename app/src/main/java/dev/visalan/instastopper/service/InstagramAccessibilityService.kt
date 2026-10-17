@@ -53,7 +53,11 @@ class InstagramAccessibilityService : AccessibilityService() {
         statsExecutor.execute { runBlocking { block() } }
     }
 
-    private val evaluateRunnable = Runnable { evaluate() }
+    private var evaluatePending = false
+    private val evaluateRunnable = Runnable {
+        evaluatePending = false
+        evaluate()
+    }
 
     private var instagramForeground = false
     private var ticking = false
@@ -177,10 +181,19 @@ class InstagramAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /**
+     * Throttle, not debounce. A playing reel fires content changes non-stop, so a debounce that
+     * restarts on every event might never run.
+     */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || evaluatePending) return
+        scheduleEvaluate(THROTTLE_MS)
+    }
+
+    private fun scheduleEvaluate(delayMs: Long) {
         handler.removeCallbacks(evaluateRunnable)
-        handler.postDelayed(evaluateRunnable, DEBOUNCE_MS)
+        handler.postDelayed(evaluateRunnable, delayMs)
+        evaluatePending = true
     }
 
     /** Looks at the screen and feeds the engine what it sees. */
@@ -229,8 +242,7 @@ class InstagramAccessibilityService : AccessibilityService() {
             GuardEffect.PressBack -> {
                 performGlobalAction(GLOBAL_ACTION_BACK)
                 // Look again once the screen has had time to change.
-                handler.removeCallbacks(evaluateRunnable)
-                handler.postDelayed(evaluateRunnable, RECHECK_MS)
+                scheduleEvaluate(RECHECK_MS)
             }
             GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
             is GuardEffect.RecordStat -> statsWrite { stats.record(effect.kind, effect.at) }
@@ -263,7 +275,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         const val ACTION_DUMP = "dev.visalan.instastopper.DUMP"
         private const val TAG = "InstaStopper"
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
-        private const val DEBOUNCE_MS = 300L
+        private const val THROTTLE_MS = 300L
         private const val RECHECK_MS = 600L
         private const val TICK_MS = 5_000L
     }
