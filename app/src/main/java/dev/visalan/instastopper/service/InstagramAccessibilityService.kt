@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import dev.visalan.instastopper.BuildConfig
 import dev.visalan.instastopper.snapshot.NodeInfoAdapter
+import dev.visalan.instastopper.snapshot.scrubbed
 import java.io.File
 
 class InstagramAccessibilityService : AccessibilityService() {
@@ -58,7 +59,7 @@ class InstagramAccessibilityService : AccessibilityService() {
             return
         }
         try {
-            val json = NodeInfoAdapter.toSnapshot(root).toJson()
+            val json = NodeInfoAdapter.toSnapshot(root).scrubbed().toJson()
             val dir = getExternalFilesDir(null) ?: filesDir
             val file = File(dir, "snapshot-${System.currentTimeMillis()}.json")
             file.writeText(json)
