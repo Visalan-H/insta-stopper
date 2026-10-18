@@ -1,8 +1,11 @@
 package dev.visalan.instastopper.overlay
 
 import android.content.Context
-import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import dev.visalan.instastopper.ui.theme.PaletteInt
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.text.InputFilter
 import android.text.InputType
 import android.view.ActionMode
@@ -71,26 +74,34 @@ class BlockOverlay(
         }
         val title = TextView(context).apply {
             text = "You said no reels."
-            textSize = 24f
-            setTextColor(Color.WHITE)
+            textSize = 28f
+            setTextColor(PaletteInt.TEXT_PRIMARY)
             gravity = Gravity.CENTER
         }
         val leave = Button(context).apply {
+            stylePrimary()
             text = "Leave Reels"
             setOnClickListener { onLeave() }
         }
         val keepWatching = Button(context).apply {
+            styleOutlined()
             text = "Keep watching"
         }
 
         val phraseText = TextView(context).apply {
             text = "Type this to keep watching:\n$phrase"
             textSize = 18f
-            setTextColor(Color.WHITE)
+            setLineSpacing(0f, 1.2f)
+            setTextColor(PaletteInt.TEXT_PRIMARY)
             gravity = Gravity.CENTER
         }
         val field = EditText(context).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(PaletteInt.TEXT_PRIMARY)
+            setHintTextColor(PaletteInt.TEXT_SECONDARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(PaletteInt.SURFACE, PaletteInt.OUTLINE)
+            highlightColor = PaletteInt.OUTLINE
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
@@ -107,10 +118,13 @@ class BlockOverlay(
         }
         val error = TextView(context).apply {
             text = "Not quite. Try again."
-            setTextColor(Color.parseColor("#FF5252"))
+            textSize = 16f
+            setTextColor(PaletteInt.TEXT_PRIMARY)
+            typeface = Typeface.DEFAULT_BOLD
             visibility = View.GONE
         }
         val submit = Button(context).apply {
+            stylePrimary()
             text = "Submit"
             setOnClickListener { onSubmit(field.text.toString()) }
         }
@@ -124,7 +138,7 @@ class BlockOverlay(
                 LinearLayout.LayoutParams(dp(280), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) },
             )
             addView(error, wrap().apply { topMargin = dp(8) })
-            addView(submit, wrap().apply { topMargin = dp(8) })
+            addView(submit, button().apply { topMargin = dp(12) })
         }
 
         keepWatching.setOnClickListener {
@@ -140,12 +154,12 @@ class BlockOverlay(
         input = field
 
         content.addView(title, wrap())
-        content.addView(leave, wrap().apply { topMargin = dp(24) })
-        content.addView(keepWatching, wrap().apply { topMargin = dp(8) })
+        content.addView(leave, button().apply { topMargin = dp(32) })
+        content.addView(keepWatching, button().apply { topMargin = dp(12) })
         content.addView(entry, wrap().apply { topMargin = dp(24) })
 
         return FrameLayout(context).apply {
-            setBackgroundColor(Color.parseColor("#F2000000"))
+            setBackgroundColor(PaletteInt.OVERLAY_BACKGROUND)
             isClickable = true
             isFocusable = false
             setOnTouchListener { _, _ -> true }
@@ -172,6 +186,30 @@ class BlockOverlay(
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(target.windowToken, 0)
     }
+
+    private fun rounded(fill: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(14).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun Button.stylePrimary() {
+        isAllCaps = false
+        textSize = 16f
+        stateListAnimator = null
+        setTextColor(PaletteInt.BACKGROUND)
+        background = rounded(PaletteInt.TEXT_PRIMARY)
+    }
+
+    private fun Button.styleOutlined() {
+        isAllCaps = false
+        textSize = 16f
+        stateListAnimator = null
+        setTextColor(PaletteInt.TEXT_PRIMARY)
+        background = rounded(PaletteInt.BACKGROUND, PaletteInt.OUTLINE)
+    }
+
+    private fun button() = LinearLayout.LayoutParams(dp(280), dp(52))
 
     private fun wrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,
