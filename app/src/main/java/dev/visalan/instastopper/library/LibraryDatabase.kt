@@ -34,6 +34,8 @@ data class ReadingSessionEntity(
     val bookUri: String,
     val startAt: Long,
     val endAt: Long?,
+    /** Updated while the reader is open, so a killed app still leaves a usable end. */
+    val lastSeenAt: Long = startAt,
 )
 
 @Dao
@@ -66,6 +68,13 @@ interface LibraryDao {
 
     @Query("UPDATE reading_session SET endAt = :endAt WHERE id = :id")
     suspend fun endReadingSession(id: Long, endAt: Long)
+
+    @Query("UPDATE reading_session SET lastSeenAt = :at WHERE id = :id")
+    suspend fun touchReadingSession(id: Long, at: Long)
+
+    /** A killed app leaves sessions open. End them where they were last seen, not now. */
+    @Query("UPDATE reading_session SET endAt = lastSeenAt WHERE endAt IS NULL")
+    suspend fun closeAbandonedReadingSessions()
 
     /** Sessions that overlap [from, to), including ones still open. */
     @Query("SELECT * FROM reading_session WHERE startAt < :to AND (endAt IS NULL OR endAt > :from)")
