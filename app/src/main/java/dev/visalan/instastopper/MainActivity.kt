@@ -38,6 +38,7 @@ import dev.visalan.instastopper.setup.SetupScreen
 import dev.visalan.instastopper.setup.isAccessibilityEnabled
 import dev.visalan.instastopper.stats.StatsScreen
 import dev.visalan.instastopper.ui.ProtectionPanel
+import dev.visalan.instastopper.ui.theme.Editorial
 import dev.visalan.instastopper.ui.theme.InstaStopperTheme
 
 private enum class Page { Home, Library, Stats, Setup }
@@ -102,10 +103,10 @@ private fun MainScreen(
     val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(40.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Read Instead", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text("Read Instead", Modifier.weight(1f), style = Editorial.Brand)
             TextButton(onClick = onOpenStats) { Text("Stats", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             TextButton(onClick = onOpenSetup) { Text("Setup", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

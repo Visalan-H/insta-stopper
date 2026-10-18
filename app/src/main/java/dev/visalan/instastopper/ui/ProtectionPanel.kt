@@ -9,10 +9,9 @@ import android.view.MenuItem
 import android.widget.EditText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,25 +106,26 @@ private fun ProtectionPanelContent(store: GuardStore, loaded: Protection) {
     }
 
     val protection = sw.protection
+    // A filled dot while blocking, a hollow one while paused or off. Text, not colour, carries the state.
+    val status = (if (protection == Protection.Active) "●  " else "○  ") + statusText(protection, now)
     Column(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
         if (flow == OffFlow.Idle) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(statusText(protection, now), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(status, Modifier.weight(1f))
                 if (protection == Protection.Active) {
-                    TextButton(onClick = { sw.start(); refresh() }) { Text("Turn off") }
+                    TextButton(onClick = { sw.start(); refresh() }) {
+                        Text("Turn off", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 } else {
                     TextButton(onClick = { sw.turnOn(); persist(); refresh() }) { Text("Turn on") }
                 }
             }
         } else {
-            Text(statusText(protection, now), style = MaterialTheme.typography.titleMedium)
+            Text(status)
         }
         when (val f = flow) {
             OffFlow.Idle -> Unit
