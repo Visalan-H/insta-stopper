@@ -28,6 +28,9 @@ object ReaderMath {
     fun clampPage(page: Int, pageCount: Int): Int =
         if (pageCount <= 0) 0 else min(max(page, 0), pageCount - 1)
 
+    /** Slider position to a page index. Rounds to the nearest page and stays inside the book. */
+    fun sliderToPage(value: Float, pageCount: Int): Int = clampPage(value.roundToInt(), pageCount)
+
     /** One-based label such as "12 / 300". */
     fun pageLabel(page: Int, pageCount: Int): String =
         "${clampPage(page, pageCount) + 1} / $pageCount"
