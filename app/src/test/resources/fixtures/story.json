@@ -1,0 +1,2 @@
+{"packageName":"com.instagram.android","root":{"viewId":"com.instagram.android:id/action_bar_root","className":"android.widget.FrameLayout","children":[
+{"viewId":"com.instagram.android:id/reel_viewer_root","className":"android.widget.FrameLayout","children":[{"viewId":"com.instagram.android:id/reel_viewer_progress_bar","className":"android.view.View"},{"viewId":"com.instagram.android:id/reel_viewer_title","className":"android.widget.TextView","text":"someone"}]}]}}
