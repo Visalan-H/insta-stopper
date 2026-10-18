@@ -11,7 +11,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
+import androidx.compose.ui.text.font.FontWeight
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import dev.visalan.instastopper.ui.theme.PaletteInt
+import dev.visalan.instastopper.ui.theme.primaryButtonColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -94,44 +101,38 @@ private fun ProtectionPanelContent(store: GuardStore, loaded: Protection) {
     }
 
     val protection = sw.protection
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(statusText(protection, now), style = MaterialTheme.typography.titleLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(statusText(protection, now), style = MaterialTheme.typography.headlineMedium)
         when (val f = flow) {
             OffFlow.Idle -> if (protection == Protection.Active) {
-                Button(onClick = { sw.start(); refresh() }) { Text("Turn off") }
+                OutlinedAction("Turn off") { sw.start(); refresh() }
             } else {
-                Button(onClick = { sw.turnOn(); persist(); refresh() }) { Text("Turn on") }
+                PrimaryAction("Turn on") { sw.turnOn(); persist(); refresh() }
             }
             is OffFlow.Countdown -> {
                 val left = ((f.endsAt - now + 999) / 1000).coerceAtLeast(0)
-                Text("Wait $left seconds. Think about it.")
-                OutlinedButton(onClick = { sw.cancel(); refresh() }) { Text("Cancel") }
+                Text("Wait $left seconds. Think about it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedAction("Cancel") { sw.cancel(); refresh() }
             }
             is OffFlow.PhraseEntry -> {
-                Text("Type this exactly:")
+                Text("Type this exactly:", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(f.phrase, style = MaterialTheme.typography.titleMedium)
                 PasteBlockedField(onSubmit = { typed ->
                     wrong = !sw.submitPhrase(typed)
                     refresh()
                 })
-                if (wrong) Text("Not quite. Try again.", color = MaterialTheme.colorScheme.error)
+                if (wrong) Text("Not quite. Try again.", fontWeight = FontWeight.Bold)
             }
             OffFlow.Choice -> {
-                Button(
-                    onClick = { sw.choosePause(); persist(); refresh() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Pause for 1 hour") }
-                OutlinedButton(
-                    onClick = { sw.chooseOff(); persist(); refresh() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Off until I turn it on") }
+                PrimaryAction("Pause for 1 hour") { sw.choosePause(); persist(); refresh() }
+                OutlinedAction("Off until I turn it on") { sw.chooseOff(); persist(); refresh() }
             }
         }
     }
 }
 
 private fun statusText(protection: Protection, now: Long): String = when (protection) {
-    Protection.Active -> "Protection: On"
+    Protection.Active -> "Protecting you from Reels"
     Protection.Off -> "Off"
     is Protection.Paused -> {
         val minutes = ((protection.until - now + 59_999) / 60_000).coerceAtLeast(1)
@@ -142,12 +143,12 @@ private fun statusText(protection: Protection, now: Long): String = when (protec
 @Composable
 private fun PasteBlockedField(onSubmit: (String) -> Unit) {
     var field by remember { mutableStateOf<EditText?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AndroidView(
             modifier = Modifier.fillMaxWidth(),
             factory = { ctx -> buildField(ctx).also { field = it } },
         )
-        Button(onClick = { onSubmit(field?.text?.toString().orEmpty()) }) { Text("Submit") }
+        PrimaryAction("Submit") { onSubmit(field?.text?.toString().orEmpty()) }
     }
 }
 
@@ -155,6 +156,18 @@ private fun buildField(context: Context) = EditText(context).apply {
     inputType = InputType.TYPE_CLASS_TEXT or
         InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
         InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+    setTextColor(PaletteInt.TEXT_PRIMARY)
+    setHintTextColor(PaletteInt.TEXT_SECONDARY)
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+    val pad = (14 * resources.displayMetrics.density).toInt()
+    setPadding(pad, pad, pad, pad)
+    background = GradientDrawable().apply {
+        setColor(PaletteInt.SURFACE)
+        cornerRadius = 12 * resources.displayMetrics.density
+        setStroke((1 * resources.displayMetrics.density).toInt(), PaletteInt.OUTLINE)
+    }
+    backgroundTintList = null
+    highlightColor = PaletteInt.OUTLINE
     isLongClickable = false
     setTextIsSelectable(false)
     customSelectionActionModeCallback = NoActionMode
@@ -170,4 +183,24 @@ private object NoActionMode : ActionMode.Callback {
     override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
     override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?) = false
     override fun onDestroyActionMode(mode: ActionMode?) = Unit
+}
+
+@Composable
+private fun PrimaryAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = primaryButtonColors(),
+    ) { Text(label, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+private fun OutlinedAction(label: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
