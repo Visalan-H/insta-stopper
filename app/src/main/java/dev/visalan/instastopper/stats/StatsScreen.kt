@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
@@ -110,15 +114,28 @@ fun StatsScreen(refreshKey: Int, onBack: () -> Unit) {
     val isCurrent = !last.isBefore(today)
 
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text("Stats", style = MaterialTheme.typography.headlineMedium)
-        TabRow(selectedTabIndex = mode.ordinal) {
+        TabRow(
+            selectedTabIndex = mode.ordinal,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            indicator = { positions ->
+                TabRowDefaults.SecondaryIndicator(
+                    Modifier.tabIndicatorOffset(positions[mode.ordinal]),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outline) },
+        ) {
             StatsMode.entries.forEach { m ->
                 Tab(
                     selected = m == mode,
                     onClick = { mode = m; anchor = today },
+                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     text = { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) },
                 )
             }
@@ -134,12 +151,12 @@ fun StatsScreen(refreshKey: Int, onBack: () -> Unit) {
         }
         val totals = report?.totals ?: DayStats(0, 0, 0, 0)
         Text("${totals.reelMinutes} min", style = MaterialTheme.typography.displayLarge)
-        Text("in Reels")
+        Text("in Reels", color = MaterialTheme.colorScheme.onSurfaceVariant)
         BarChart(report?.days.orEmpty(), mode)
         Counter("Blocked", totals.blocked)
         Counter("Left", totals.left)
         Counter("Typed past", totals.typedPast)
-        Button(onClick = onBack) { Text("Back") }
+        TextButton(onClick = onBack) { Text("Back") }
     }
 }
 
@@ -156,11 +173,13 @@ private fun periodTitle(mode: StatsMode, first: LocalDate, last: LocalDate, toda
 private fun BarChart(days: List<Pair<LocalDate, DayStats>>, mode: StatsMode) {
     if (days.isEmpty()) return
     val max = maxOf(1L, days.maxOf { it.second.reelMinutes })
-    val barColor = MaterialTheme.colorScheme.primary
+    val barColor = MaterialTheme.colorScheme.onSurface
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val gap = if (mode == StatsMode.MONTH) 2.dp else 6.dp
     Column(Modifier.fillMaxWidth()) {
         Canvas(Modifier.fillMaxWidth().height(120.dp)) {
             val gapPx = gap.toPx()
+            drawRoundRect(trackColor, cornerRadius = CornerRadius(12.dp.toPx()))
             val barW = (size.width - gapPx * (days.size - 1)) / days.size
             days.forEachIndexed { i, (_, stats) ->
                 val h = size.height * stats.reelMinutes / max
@@ -179,7 +198,13 @@ private fun BarChart(days: List<Pair<LocalDate, DayStats>>, mode: StatsMode) {
                         else -> if (date.dayOfMonth == 1 || date.dayOfMonth % 5 == 0) date.dayOfMonth.toString() else ""
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.labelSmall, softWrap = false, maxLines = 1)
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            softWrap = false,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -190,7 +215,7 @@ private fun BarChart(days: List<Pair<LocalDate, DayStats>>, mode: StatsMode) {
 @Composable
 private fun Counter(label: String, value: Int) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value.toString(), style = MaterialTheme.typography.titleMedium)
     }
 }
