@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,13 +15,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import dev.visalan.instastopper.stats.StatsDatabase
+import dev.visalan.instastopper.stats.StatsMode
+import dev.visalan.instastopper.stats.periodStatsFlow
+import java.time.LocalDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,25 +80,59 @@ class MainActivity : ComponentActivity() {
 private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: () -> Unit) {
     val context = LocalContext.current
     val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
+    val todayFlow = remember(refreshKey) {
+        periodStatsFlow(StatsDatabase.get(context).dao(), StatsMode.DAY, LocalDate.now())
+    }
+    val today by todayFlow.collectAsState(initial = null)
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Text("Insta Stopper", style = MaterialTheme.typography.headlineMedium)
+        ProtectionPanel()
+        today?.let {
+            Text(
+                "Reels today: ${it.totals.reelMinutes} min",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (!enabled) {
             Card(
                 Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
-                Text(
-                    "The Accessibility Service is off. Insta Stopper cannot watch Reels until you turn it on.",
-                    Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                Row(
+                    Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Accessibility is off. Reels are not being watched.",
+                        Modifier.weight(1f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                    TextButton(onClick = onOpenSetup) { Text("Fix") }
+                }
             }
         }
-        ProtectionPanel()
-        Button(onClick = onOpenSetup) { Text("Open setup") }
-        Button(onClick = onOpenStats) { Text("Stats") }
+        Column {
+            LinkRow("Stats", onOpenStats)
+            LinkRow("Setup", onOpenSetup)
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(label: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(label)
+            Text(">", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
