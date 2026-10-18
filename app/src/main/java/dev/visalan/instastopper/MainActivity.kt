@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.visalan.instastopper.library.LibrarySection
 import dev.visalan.instastopper.setup.SetupScreen
 import dev.visalan.instastopper.setup.isAccessibilityEnabled
 import dev.visalan.instastopper.stats.StatsScreen
@@ -88,6 +89,7 @@ private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: ()
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        LibrarySection()
         ProtectionPanel()
         today?.let {
             Text(
