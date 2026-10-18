@@ -24,7 +24,7 @@ import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.engine.PersistedGuard
 import dev.visalan.instastopper.engine.Protection
 import dev.visalan.instastopper.persistence.GuardStore
-import dev.visalan.instastopper.reader.ReaderActivity
+import dev.visalan.instastopper.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -207,7 +207,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         // While the phrase field has focus, the active window is our own overlay, not a sign Instagram left.
         if (root?.packageName?.toString() == packageName) {
             root.recycle()
-            // Our reader is up, so the book opened and Instagram is gone.
+            // Our library is up, so it opened and Instagram is gone.
             if (state is GuardState.OpeningBook) dispatch(GuardEvent.InstagramLeftForeground)
             return
         }
@@ -266,11 +266,13 @@ class InstagramAccessibilityService : AccessibilityService() {
     private fun openBook() {
         try {
             startActivity(
-                ReaderActivity.intent(this)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
             )
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Could not open the reader", e)
+            Log.w(TAG, "Could not open the library", e)
         }
         // The engine falls back to leaving if a reel is still up by then.
         scheduleEvaluate(GuardEngine.OPEN_BOOK_TIMEOUT_MS + 100)
