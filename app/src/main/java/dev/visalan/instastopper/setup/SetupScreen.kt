@@ -65,7 +65,15 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
                 ::openAutostart,
             ),
             Step(
-                "4. Battery",
+                "4. Pop-up windows (Xiaomi)",
+                "Lets Read book open your book from Instagram. Switch on " +
+                    "\"Display pop-up windows while running in the background\".",
+                "Open permissions",
+                StepState.CheckManually,
+                ::openBackgroundPopups,
+            ),
+            Step(
+                "5. Battery",
                 "Allow the app to ignore battery optimization. On Xiaomi, also open " +
                     "App info, then Battery saver, and choose \"No restrictions\".",
                 "Open battery settings",

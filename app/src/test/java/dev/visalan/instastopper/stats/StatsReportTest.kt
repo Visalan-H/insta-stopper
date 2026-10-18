@@ -18,7 +18,8 @@ class StatsReportTest {
         zone: ZoneId = utc,
         date: LocalDate = day,
         now: Long = midnight + 24 * 60 * min,
-    ) = StatsReport.forDay(date, zone, events, sessions, now)
+        reading: List<ReelSessionRecord> = emptyList(),
+    ) = StatsReport.forDay(date, zone, events, sessions, now, reading)
 
     @Test fun emptyDayIsZero() {
         assertEquals(DayStats(0, 0, 0, 0), report())
@@ -34,6 +35,32 @@ class StatsReportTest {
             StatEventRecord(StatKind.LEFT, midnight + 24 * 60 * min),
         )
         assertEquals(DayStats(0, 2, 1, 1), report(events))
+    }
+
+    @Test fun countsReadInstead() {
+        val events = listOf(
+            StatEventRecord(StatKind.READ_INSTEAD, midnight + 1),
+            StatEventRecord(StatKind.READ_INSTEAD, midnight + 2),
+            StatEventRecord(StatKind.READ_INSTEAD, midnight - 1),
+        )
+        assertEquals(DayStats(0, 0, 0, 0, readInstead = 2), report(events))
+    }
+
+    @Test fun readingMinutesClipToTheDayAndKeepOpenSessionsRunning() {
+        val reading = listOf(
+            ReelSessionRecord(midnight - 10 * min, midnight + 4 * min),
+            ReelSessionRecord(midnight + 100 * min, null),
+        )
+        val r = report(reading = reading, now = midnight + 110 * min)
+        assertEquals(14, r.readingMinutes)
+        assertEquals(0, r.reelMinutes)
+    }
+
+    @Test fun weekTotalsIncludeReading() {
+        val reading = listOf(ReelSessionRecord(midnight + 5 * min, midnight + 12 * min))
+        val r = StatsReport.weekBuckets(day, utc, emptyList(), emptyList(), midnight + 7 * 24 * 60 * min, reading)
+        assertEquals(7, r.totals.readingMinutes)
+        assertEquals(7, r.days[1].second.readingMinutes)
     }
 
     @Test fun sumsSessionMinutes() {

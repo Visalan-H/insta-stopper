@@ -29,6 +29,7 @@ import android.widget.TextView
 class BlockOverlay(
     private val context: Context,
     private val onLeave: () -> Unit,
+    private val onRead: () -> Unit,
     private val onSubmit: (String) -> Unit,
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -82,6 +83,11 @@ class BlockOverlay(
             stylePrimary()
             text = "Leave Reels"
             setOnClickListener { onLeave() }
+        }
+        val read = Button(context).apply {
+            styleOutlined()
+            text = "Read book"
+            setOnClickListener { onRead() }
         }
         val keepWatching = Button(context).apply {
             styleOutlined()
@@ -155,6 +161,7 @@ class BlockOverlay(
 
         content.addView(title, wrap())
         content.addView(leave, button().apply { topMargin = dp(32) })
+        content.addView(read, button().apply { topMargin = dp(12) })
         content.addView(keepWatching, button().apply { topMargin = dp(12) })
         content.addView(entry, wrap().apply { topMargin = dp(24) })
 

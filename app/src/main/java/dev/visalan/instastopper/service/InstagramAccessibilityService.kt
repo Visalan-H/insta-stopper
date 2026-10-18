@@ -24,6 +24,7 @@ import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.engine.PersistedGuard
 import dev.visalan.instastopper.engine.Protection
 import dev.visalan.instastopper.persistence.GuardStore
+import dev.visalan.instastopper.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,6 +107,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         overlay = BlockOverlay(
             this,
             onLeave = { dispatch(GuardEvent.LeaveTapped) },
+            onRead = { dispatch(GuardEvent.ReadTapped) },
             onSubmit = { dispatch(GuardEvent.PhraseSubmitted(it)) },
         )
         audioFocus = AudioFocusController(this)
@@ -205,6 +207,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         // While the phrase field has focus, the active window is our own overlay, not a sign Instagram left.
         if (root?.packageName?.toString() == packageName) {
             root.recycle()
+            // Our library is up, so it opened and Instagram is gone.
+            if (state is GuardState.OpeningBook) dispatch(GuardEvent.InstagramLeftForeground)
             return
         }
         val event = if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE) {
@@ -252,10 +256,26 @@ class InstagramAccessibilityService : AccessibilityService() {
                 scheduleEvaluate(RECHECK_MS)
             }
             GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
+            GuardEffect.OpenBook -> openBook()
             is GuardEffect.RecordStat -> statsWrite { stats.record(effect.kind, effect.at) }
             is GuardEffect.ReelSessionStarted -> statsWrite { stats.startSession(effect.at) }
             is GuardEffect.ReelSessionEnded -> statsWrite { stats.endSession(effect.at) }
         }
+    }
+
+    private fun openBook() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not open the library", e)
+        }
+        // The engine falls back to leaving if a reel is still up by then.
+        scheduleEvaluate(GuardEngine.OPEN_BOOK_TIMEOUT_MS + 100)
     }
 
     override fun onInterrupt() = Unit
