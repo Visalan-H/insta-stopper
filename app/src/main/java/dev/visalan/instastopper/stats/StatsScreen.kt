@@ -101,7 +101,7 @@ fun periodStatsFlow(
             // An open session ends at its last heartbeat, so a killed service cannot inflate minutes.
             sessions.map { ReelSessionRecord(it.startAt, it.endAt ?: it.lastSeenAt) },
             now,
-            reading.map { ReelSessionRecord(it.startAt, it.endAt ?: now) },
+            reading.map { ReelSessionRecord(it.startAt, it.endAt ?: it.lastSeenAt) },
         )
     }
 }
