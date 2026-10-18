@@ -1,0 +1,88 @@
+package dev.visalan.instastopper.library
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+
+/** A PDF the user added. [uri] is a document URI the app holds a persistable read grant for. */
+@Entity(tableName = "book")
+data class BookEntity(
+    @PrimaryKey val uri: String,
+    val title: String,
+    val pageCount: Int,
+    /** Zero-based page the reader was on. */
+    val lastPage: Int = 0,
+    /** How far down [lastPage] the reader was, from 0 at the top to 1 at the bottom. */
+    val lastPageOffset: Float = 0f,
+    val addedAt: Long,
+    /** Null until the book is first opened. */
+    val lastOpenedAt: Long? = null,
+)
+
+/** One stretch with the reader on screen. [endAt] is null while it is still open. */
+@Entity(tableName = "reading_session")
+data class ReadingSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookUri: String,
+    val startAt: Long,
+    val endAt: Long?,
+)
+
+@Dao
+interface LibraryDao {
+    /** Most recently opened first, then never-opened books by title. */
+    @Query("SELECT * FROM book ORDER BY lastOpenedAt IS NULL, lastOpenedAt DESC, title COLLATE NOCASE")
+    fun books(): Flow<List<BookEntity>>
+
+    @Query("SELECT * FROM book WHERE uri = :uri")
+    suspend fun book(uri: String): BookEntity?
+
+    @Query("SELECT * FROM book WHERE lastOpenedAt IS NOT NULL ORDER BY lastOpenedAt DESC LIMIT 1")
+    suspend fun lastOpened(): BookEntity?
+
+    @Query("SELECT * FROM book WHERE lastOpenedAt IS NOT NULL ORDER BY lastOpenedAt DESC LIMIT 1")
+    fun lastOpenedFlow(): Flow<BookEntity?>
+
+    /** Adding a book that is already in the library keeps its progress. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun add(book: BookEntity)
+
+    @Query("UPDATE book SET lastPage = :page, lastPageOffset = :offset, lastOpenedAt = :at WHERE uri = :uri")
+    suspend fun saveProgress(uri: String, page: Int, offset: Float, at: Long)
+
+    @Query("DELETE FROM book WHERE uri = :uri")
+    suspend fun remove(uri: String)
+
+    @Insert
+    suspend fun insertReadingSession(session: ReadingSessionEntity): Long
+
+    @Query("UPDATE reading_session SET endAt = :endAt WHERE id = :id")
+    suspend fun endReadingSession(id: Long, endAt: Long)
+
+    /** Sessions that overlap [from, to), including ones still open. */
+    @Query("SELECT * FROM reading_session WHERE startAt < :to AND (endAt IS NULL OR endAt > :from)")
+    fun readingSessionsOverlapping(from: Long, to: Long): Flow<List<ReadingSessionEntity>>
+}
+
+/** Kept apart from stats.db so a stats schema reset never wipes reading progress. */
+@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 1, exportSchema = false)
+abstract class LibraryDatabase : RoomDatabase() {
+    abstract fun dao(): LibraryDao
+
+    companion object {
+        @Volatile private var instance: LibraryDatabase? = null
+
+        fun get(context: Context): LibraryDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, "library.db")
+                .build().also { instance = it }
+        }
+    }
+}
