@@ -12,10 +12,10 @@ Chats, the feed, stories and profiles are never touched. Only full-screen Reels 
 
 ## The reader
 
-Add your PDFs once. Read Instead keeps a page and a scroll position for every book, so each one opens exactly where you stopped. It saves as you read, so closing the app or losing power costs you a second of progress at most.
+Add your PDFs once. Read Instead keeps a page and a scroll position for every book, so each one opens exactly where you stopped. It saves a second after you stop scrolling and again when you leave, so you lose almost nothing.
 
 - Pages show light text on a dark background, so a white PDF doesn't burn your eyes. One switch turns that off.
-- Pinch to zoom, double-tap to reset.
+- Pinch to zoom, then drag with one finger to look around.
 - The screen stays awake while you read, and sleeps after 3 idle minutes.
 - Your books stay where they are. Read Instead never copies them, so it takes no extra space.
 
