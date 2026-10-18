@@ -27,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -177,7 +179,7 @@ private fun BarChart(days: List<Pair<LocalDate, DayStats>>, mode: StatsMode) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val gap = if (mode == StatsMode.MONTH) 2.dp else 6.dp
     Column(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp))) {
             val gapPx = gap.toPx()
             drawRoundRect(trackColor, cornerRadius = CornerRadius(12.dp.toPx()))
             val barW = (size.width - gapPx * (days.size - 1)) / days.size
