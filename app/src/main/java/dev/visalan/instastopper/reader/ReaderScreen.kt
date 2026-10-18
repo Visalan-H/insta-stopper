@@ -102,16 +102,16 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
     var scale by remember { mutableFloatStateOf(1f) }
     var tx by remember { mutableFloatStateOf(0f) }
-    var ty by remember { mutableFloatStateOf(0f) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Background).clipToBounds()) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.roundToPx() }
+        val viewportHeight = maxHeight
         val heightsPx = remember(book, widthPx) {
             book.pageSizes.map { (w, h) -> ReaderMath.pageHeightPx(w, h, widthPx) }
         }
         // Changes only when zoom crosses the threshold, so pinching does not re-render every frame.
-        val renderScale by remember { derivedStateOf { ReaderMath.renderScale(scale) } }
+        val renderWidth by remember(widthPx) { derivedStateOf { ReaderMath.renderWidth(widthPx, scale) } }
         val page0 = ReaderMath.clampPage(startPage, book.pageCount)
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = page0,
@@ -150,33 +150,30 @@ fun ReaderScreen(
                             barVisible = !barVisible
                             onInteraction()
                         },
-                        onDoubleTap = {
-                            scale = 1f
-                            tx = 0f
-                            ty = 0f
-                            onInteraction()
-                        },
                     )
                 }
                 .pointerInput(Unit) {
-                    // Two fingers zoom and pan. One finger is left alone so the list scrolls.
+                    // Two fingers zoom. One finger pans sideways while zoomed and leaves the list to scroll up and down.
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.count { it.pressed } >= 2) {
+                            val fingers = event.changes.count { it.pressed }
+                            if (fingers >= 2) {
                                 val zoom = event.calculateZoom()
                                 val pan = event.calculatePan()
                                 val c = event.calculateCentroid()
-                                val newScale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
-                                val ratio = newScale / scale
-                                val w = size.width.toFloat()
-                                val h = size.height.toFloat()
-                                tx = (c.x - (c.x - tx) * ratio + pan.x).coerceIn(w * (1f - newScale), 0f)
-                                ty = (c.y - (c.y - ty) * ratio + pan.y).coerceIn(h * (1f - newScale), 0f)
-                                scale = newScale
+                                val old = scale
+                                val raw = (old * zoom).coerceIn(1f, MAX_ZOOM)
+                                val next = if (raw < 1.02f) 1f else raw
+                                tx = (c.x - (c.x - tx) * (next / old) + pan.x).coerceIn(size.width * (1f - next), 0f)
+                                // The list is 1/zoom as tall as the screen, so keep the point under the fingers still.
+                                listState.dispatchRawDelta(c.y * (1f / old - 1f / next) - pan.y / next)
+                                scale = next
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                                 onInteraction()
+                            } else if (fingers == 1 && scale > 1f) {
+                                tx = (tx + event.calculatePan().x).coerceIn(size.width * (1f - scale), 0f)
                             }
                         } while (event.changes.any { it.pressed && !it.changedToUp() })
                     }
@@ -190,19 +187,19 @@ fun ReaderScreen(
                         scaleX = scale
                         scaleY = scale
                         translationX = tx
-                        translationY = ty
                     },
             ) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().height(viewportHeight / scale),
                     verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
                 ) {
                     items(book.pageCount, key = { it }) { index ->
-                        PageItem(book, index, widthPx * renderScale, heightsPx[index], invert)
+                        PageItem(book, index, renderWidth, heightsPx[index], invert)
                     }
                 }
             }
+
 
             val current by remember { derivedStateOf { listState.firstVisibleItemIndex } }
             val label = ReaderMath.pageLabel(current, book.pageCount)
