@@ -86,6 +86,7 @@ class ReaderActivity : ComponentActivity() {
                             },
                             onSave = { p, o -> save(s.uri, p, o) },
                             onInteraction = ::onInteraction,
+                            onBack = ::finish,
                         )
                     }
                     is UiState.Failed -> ReaderMessage(

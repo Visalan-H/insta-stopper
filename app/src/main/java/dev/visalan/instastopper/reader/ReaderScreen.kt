@@ -1,6 +1,18 @@
 package dev.visalan.instastopper.reader
 
 import androidx.compose.foundation.Image
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -83,8 +95,11 @@ fun ReaderScreen(
     onPosition: (page: Int, offset: Float) -> Unit,
     onSave: (page: Int, offset: Float) -> Unit,
     onInteraction: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var barVisible by remember { mutableStateOf(false) }
+    var barTick by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     var scale by remember { mutableFloatStateOf(1f) }
     var tx by remember { mutableFloatStateOf(0f) }
     var ty by remember { mutableFloatStateOf(0f) }
@@ -189,9 +204,53 @@ fun ReaderScreen(
                 }
             }
 
+            val current by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+            val label = ReaderMath.pageLabel(current, book.pageCount)
+
+            // A faint page number while scrolling, gone two seconds after the last move.
+            var hintVisible by remember { mutableStateOf(false) }
+            LaunchedEffect(listState) {
+                snapshotFlow { listState.firstVisibleItemIndex }.collectLatest {
+                    hintVisible = true
+                    delay(2000)
+                    hintVisible = false
+                }
+            }
+            // Bars hide on their own after four quiet seconds.
+            LaunchedEffect(barVisible, barTick) {
+                if (barVisible) {
+                    delay(4000)
+                    barVisible = false
+                }
+            }
+
+            if (hintVisible && !barVisible) {
+                Text(
+                    label,
+                    color = Palette.TextSecondary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .background(Palette.Surface.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             if (barVisible) {
-                val current by remember { derivedStateOf { listState.firstVisibleItemIndex } }
-                TopBar(title, ReaderMath.pageLabel(current, book.pageCount), invert, onInvertChange)
+                TopBar(
+                    title, invert, { barTick++; onInvertChange(it) }, onBack,
+                    Modifier.align(Alignment.TopCenter),
+                )
+                BottomBar(
+                    label = label,
+                    page = current,
+                    pageCount = book.pageCount,
+                    onJump = { target ->
+                        barTick++
+                        scope.launch { listState.scrollToItem(target) }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
     }
@@ -220,21 +279,31 @@ private fun PageItem(book: PdfBook, index: Int, renderWidthPx: Int, heightPx: In
 }
 
 @Composable
-private fun TopBar(title: String, pageLabel: String, invert: Boolean, onInvertChange: (Boolean) -> Unit) {
+private fun TopBar(
+    title: String,
+    invert: Boolean,
+    onInvertChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(Palette.Surface)
+            .border(1.dp, Palette.Outline)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 8.dp)
             .pointerInput(Unit) { detectTapGestures { } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = Palette.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f))
-        Text(pageLabel, color = Palette.TextSecondary, modifier = Modifier.padding(horizontal = 12.dp))
+        TextButton(onClick = onBack) { Text("Back", color = Palette.TextPrimary) }
+        Text(title, color = Palette.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+        Text("Night pages", color = Palette.TextSecondary, modifier = Modifier.padding(end = 8.dp))
         Switch(
             checked = invert,
             onCheckedChange = onInvertChange,
+            modifier = Modifier.padding(end = 8.dp),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Palette.Background,
                 checkedTrackColor = Palette.TextPrimary,
@@ -243,6 +312,41 @@ private fun TopBar(title: String, pageLabel: String, invert: Boolean, onInvertCh
                 uncheckedBorderColor = Palette.Outline,
             ),
         )
+    }
+}
+
+@Composable
+private fun BottomBar(
+    label: String,
+    page: Int,
+    pageCount: Int,
+    onJump: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Outline)
+            .navigationBarsPadding()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .pointerInput(Unit) { detectTapGestures { } },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, color = Palette.TextPrimary)
+        if (pageCount > 1) {
+            Slider(
+                value = page.toFloat(),
+                onValueChange = { onJump(ReaderMath.sliderToPage(it, pageCount)) },
+                valueRange = 0f..(pageCount - 1).toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = Palette.TextPrimary,
+                    activeTrackColor = Palette.TextPrimary,
+                    inactiveTrackColor = Palette.Outline,
+                ),
+            )
+        }
     }
 }
 
