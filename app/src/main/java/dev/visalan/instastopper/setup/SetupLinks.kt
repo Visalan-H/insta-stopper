@@ -50,3 +50,10 @@ fun openBatterySettings(context: Context) {
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
     )
 }
+
+fun openBackgroundPopups(context: Context) {
+    val permissionEditor = Intent("miui.intent.action.APP_PERM_EDITOR")
+        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+        .putExtra("extra_pkgname", context.packageName)
+    startFirst(context, permissionEditor)
+}
