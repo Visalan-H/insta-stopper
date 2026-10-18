@@ -14,7 +14,7 @@ class BookImporter(private val context: Context, private val dao: LibraryDao) {
     suspend fun import(uris: List<Uri>) {
         for (uri in uris) {
             val name = withContext(Dispatchers.IO) { displayName(uri) }
-            val title = titleFromFileName(name)
+            val title = cleanTitle(titleFromFileName(name))
             val pages = withContext(Dispatchers.IO) { pageCount(uri) }
             if (pages == null || pages <= 0) {
                 Toast.makeText(context, "Couldn't open $title", Toast.LENGTH_SHORT).show()

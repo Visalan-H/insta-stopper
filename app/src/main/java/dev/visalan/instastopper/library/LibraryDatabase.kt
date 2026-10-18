@@ -62,6 +62,9 @@ interface LibraryDao {
     @Query("UPDATE book SET lastPage = :page, lastPageOffset = :offset, lastOpenedAt = :at WHERE uri = :uri")
     suspend fun saveProgress(uri: String, page: Int, offset: Float, at: Long)
 
+    @Query("UPDATE book SET title = :title WHERE uri = :uri")
+    suspend fun rename(uri: String, title: String)
+
     @Query("DELETE FROM book WHERE uri = :uri")
     suspend fun remove(uri: String)
 
@@ -84,7 +87,7 @@ interface LibraryDao {
 }
 
 /** Kept apart from stats.db so a stats schema reset never wipes reading progress. */
-@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 2, exportSchema = false)
+@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 3, exportSchema = false)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao
 
@@ -92,6 +95,19 @@ abstract class LibraryDatabase : RoomDatabase() {
         @Volatile private var instance: LibraryDatabase? = null
 
         /** Early builds shipped version 1 with and without lastSeenAt, so add the column only if it is missing. */
+        /** Tidies titles saved from raw file names before cleanup existed. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val rows = db.query("SELECT uri, title FROM book").use { c ->
+                    generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toList()
+                }
+                for ((uri, title) in rows) {
+                    val clean = cleanTitle(title)
+                    if (clean != title) db.execSQL("UPDATE book SET title = ? WHERE uri = ?", arrayOf(clean, uri))
+                }
+            }
+        }
+
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 val hasColumn = db.query("PRAGMA table_info(reading_session)").use { c ->
@@ -107,7 +123,7 @@ abstract class LibraryDatabase : RoomDatabase() {
 
         fun get(context: Context): LibraryDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }
