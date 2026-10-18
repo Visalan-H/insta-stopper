@@ -41,7 +41,7 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
         listOf(
             Step(
                 "1. Accessibility service",
-                "Open Accessibility, pick Insta Stopper, and turn it on.",
+                "Open Accessibility, pick Read Instead, and turn it on.",
                 "Open Accessibility settings",
                 toStepState(isAccessibilityEnabled(context)),
                 ::openAccessibilitySettings,
@@ -58,7 +58,7 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
             ),
             Step(
                 "3. Autostart (Xiaomi)",
-                "Find Insta Stopper in the Autostart list and switch it on. " +
+                "Find Read Instead in the Autostart list and switch it on. " +
                     "If the list does not open, go to App info, then Autostart.",
                 "Open Autostart",
                 StepState.CheckManually,
