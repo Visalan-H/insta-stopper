@@ -35,7 +35,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import dev.visalan.instastopper.library.LibraryDao
+import dev.visalan.instastopper.library.LibraryDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import java.time.DayOfWeek
@@ -80,6 +83,7 @@ fun periodStatsFlow(
     mode: StatsMode,
     anchor: LocalDate,
     zone: ZoneId = ZoneId.systemDefault(),
+    libraryDao: LibraryDao? = null,
 ): Flow<PeriodReport> {
     val first = firstDayOf(mode, anchor)
     val count = dayCountOf(mode, anchor)
@@ -88,14 +92,16 @@ fun periodStatsFlow(
     return combine(
         dao.eventsBetween(fromMs, toMs),
         dao.sessionsOverlapping(fromMs, toMs),
+        libraryDao?.readingSessionsOverlapping(fromMs, toMs) ?: flowOf(emptyList()),
         minuteTicker(),
-    ) { events, sessions, now ->
+    ) { events, sessions, reading, now ->
         StatsReport.buckets(
             first, count, zone,
             events.map { StatEventRecord(StatKind.valueOf(it.kind), it.at) },
             // An open session ends at its last heartbeat, so a killed service cannot inflate minutes.
             sessions.map { ReelSessionRecord(it.startAt, it.endAt ?: it.lastSeenAt) },
             now,
+            reading.map { ReelSessionRecord(it.startAt, it.endAt ?: now) },
         )
     }
 }
@@ -108,7 +114,9 @@ fun StatsScreen(refreshKey: Int, onBack: () -> Unit) {
     var mode by remember { mutableStateOf(StatsMode.DAY) }
     var anchor by remember { mutableStateOf(today) }
     val flow = remember(refreshKey, mode, anchor) {
-        periodStatsFlow(StatsDatabase.get(context).dao(), mode, anchor, zone)
+        periodStatsFlow(
+            StatsDatabase.get(context).dao(), mode, anchor, zone, LibraryDatabase.get(context).dao(),
+        )
     }
     val report by flow.collectAsState(initial = null)
     val first = firstDayOf(mode, anchor)
@@ -154,10 +162,12 @@ fun StatsScreen(refreshKey: Int, onBack: () -> Unit) {
         val totals = report?.totals ?: DayStats(0, 0, 0, 0)
         Text("${totals.reelMinutes} min", style = MaterialTheme.typography.displayLarge)
         Text("in Reels", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Counter("Reading minutes", totals.readingMinutes.toInt())
         BarChart(report?.days.orEmpty(), mode)
         Counter("Blocked", totals.blocked)
         Counter("Left", totals.left)
         Counter("Typed past", totals.typedPast)
+        Counter("Read instead", totals.readInstead)
         TextButton(onClick = onBack) { Text("Back") }
     }
 }
