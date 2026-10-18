@@ -115,7 +115,8 @@ class GuardEngine(
     private fun whenBlocked(state: GuardState.Blocked, event: GuardEvent): Transition = when (event) {
         GuardEvent.LeaveTapped -> Transition(
             GuardState.Leaving(backAttempts = 1, lastBackAt = clock.nowMs()),
-            listOf(GuardEffect.HideOverlay, GuardEffect.ReleaseAudioFocus, GuardEffect.PressBack),
+            // Keep audio focus until the reel is gone, or Instagram resumes the sound mid-exit.
+            listOf(GuardEffect.HideOverlay, GuardEffect.PressBack),
         )
         is GuardEvent.PhraseSubmitted ->
             if (Phrases.matches(event.text, state.phrase)) {
@@ -157,7 +158,7 @@ class GuardEngine(
         GuardEvent.ReelScreenShown -> retryBack(state)
         GuardEvent.ReelScreenGone,
         GuardEvent.InstagramLeftForeground,
-        GuardEvent.ScreenOff -> Transition(GuardState.Idle)
+        GuardEvent.ScreenOff -> Transition(GuardState.Idle, listOf(GuardEffect.ReleaseAudioFocus))
         else -> Transition(state)
     }
 
@@ -166,7 +167,7 @@ class GuardEngine(
         // The screen has not had time to react to the last Back yet.
         if (now - state.lastBackAt < BACK_SETTLE_MS) return Transition(state)
         return if (state.backAttempts >= MAX_BACK_ATTEMPTS) {
-            Transition(GuardState.Idle, listOf(GuardEffect.PressHome))
+            Transition(GuardState.Idle, listOf(GuardEffect.PressHome, GuardEffect.ReleaseAudioFocus))
         } else {
             Transition(
                 GuardState.Leaving(state.backAttempts + 1, now),

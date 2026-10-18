@@ -53,19 +53,30 @@ class InstagramAccessibilityService : AccessibilityService() {
         statsExecutor.execute { runBlocking { block() } }
     }
 
-    private val evaluateRunnable = Runnable { evaluate() }
+    private var evaluatePending = false
+    private val evaluateRunnable = Runnable {
+        evaluatePending = false
+        evaluate()
+    }
 
     private var instagramForeground = false
     private var ticking = false
 
-    /** Lets a pass that runs out mid-reel bring the overlay back. */
+    /**
+     * Lets a pass that runs out mid-reel bring the overlay back. It also re-checks the screen,
+     * because the service hears nothing once you switch to another app, so leaving Instagram
+     * would otherwise keep a reel session open.
+     */
     private val tickRunnable = object : Runnable {
         override fun run() {
+            evaluate()
             if (!instagramForeground) {
                 ticking = false
                 return
             }
-            dispatch(GuardEvent.Tick(System.currentTimeMillis()))
+            val now = System.currentTimeMillis()
+            dispatch(GuardEvent.Tick(now))
+            statsWrite { stats.heartbeat(now) }
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -100,7 +111,7 @@ class InstagramAccessibilityService : AccessibilityService() {
         audioFocus = AudioFocusController(this)
         guardStore = GuardStore(this)
         stats = StatsRecorder(StatsDatabase.get(this).dao())
-        statsWrite { stats.recoverFromCrash() }
+        statsWrite { stats.recoverAbandonedSessions() }
         loadPersistedGuard()
         observeProtection()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -118,6 +129,12 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     /** While paused or off, drop every event and clear anything already on screen. */
     private fun suspendGuard() {
+        // Run a leave through the engine first, so an open reel session gets closed and recorded.
+        if (::stats.isInitialized) {
+            engine.handle(state, GuardEvent.InstagramLeftForeground).effects
+                .filterIsInstance<GuardEffect.ReelSessionEnded>()
+                .forEach(::perform)
+        }
         state = GuardState.Idle
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
@@ -166,23 +183,42 @@ class InstagramAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /**
+     * Throttle, not debounce. A playing reel fires content changes non-stop, so a debounce that
+     * restarts on every event might never run.
+     */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || evaluatePending) return
+        scheduleEvaluate(THROTTLE_MS)
+    }
+
+    private fun scheduleEvaluate(delayMs: Long) {
         handler.removeCallbacks(evaluateRunnable)
-        handler.postDelayed(evaluateRunnable, DEBOUNCE_MS)
+        handler.postDelayed(evaluateRunnable, delayMs)
+        evaluatePending = true
     }
 
     /** Looks at the screen and feeds the engine what it sees. */
     @Suppress("DEPRECATION") // recycle() still matters on API 26 to 32
     private fun evaluate() {
         val root = rootInActiveWindow
+        // While the phrase field has focus, the active window is our own overlay, not a sign Instagram left.
+        if (root?.packageName?.toString() == packageName) {
+            root.recycle()
+            return
+        }
         val event = if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE) {
             // The service only hears Instagram, so no Instagram window means it left.
             GuardEvent.InstagramLeftForeground
         } else {
             try {
-                val snapshot = NodeInfoAdapter.toSnapshot(root)
-                if (ReelDetector.isReel(snapshot)) GuardEvent.ReelScreenShown else GuardEvent.ReelScreenGone
+                val reel = ReelDetector.isReel(root.packageName?.toString()) { id ->
+                    val found = root.findAccessibilityNodeInfosByViewId(id)
+                    val visible = found.any { it.isVisibleToUser }
+                    found.forEach { it.recycle() }
+                    visible
+                }
+                if (reel) GuardEvent.ReelScreenShown else GuardEvent.ReelScreenGone
             } finally {
                 root.recycle()
             }
@@ -213,8 +249,7 @@ class InstagramAccessibilityService : AccessibilityService() {
             GuardEffect.PressBack -> {
                 performGlobalAction(GLOBAL_ACTION_BACK)
                 // Look again once the screen has had time to change.
-                handler.removeCallbacks(evaluateRunnable)
-                handler.postDelayed(evaluateRunnable, RECHECK_MS)
+                scheduleEvaluate(RECHECK_MS)
             }
             GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
             is GuardEffect.RecordStat -> statsWrite { stats.record(effect.kind, effect.at) }
@@ -247,8 +282,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         const val ACTION_DUMP = "dev.visalan.instastopper.DUMP"
         private const val TAG = "InstaStopper"
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
-        private const val DEBOUNCE_MS = 300L
+        private const val THROTTLE_MS = 300L
         private const val RECHECK_MS = 600L
-        private const val TICK_MS = 15_000L
+        private const val TICK_MS = 5_000L
     }
 }

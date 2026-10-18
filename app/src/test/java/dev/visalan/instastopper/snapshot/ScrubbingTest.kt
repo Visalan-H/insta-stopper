@@ -16,7 +16,7 @@ class ScrubbingTest {
                     viewId = "com.instagram.android:id/message",
                     className = "android.widget.TextView",
                     text = "this is a very private message",
-                    contentDescription = "Reels",
+                    contentDescription = "Message from Asha: see you at 8",
                     isSelected = true,
                 ),
                 SnapshotNode(className = "android.view.View", text = null),
@@ -32,13 +32,13 @@ class ScrubbingTest {
     }
 
     @Test
-    fun keepsNullTextAndOtherFields() {
+    fun scrubsContentDescriptionAndKeepsStructure() {
         val scrubbed = snapshot.scrubbed()
         assertNull(scrubbed.root.children[1].text)
         val child = scrubbed.root.children[0]
         assertEquals("com.instagram.android:id/message", child.viewId)
         assertEquals("android.widget.TextView", child.className)
-        assertEquals("Reels", child.contentDescription)
+        assertEquals("xxxxxxxxxx", child.contentDescription)
         assertEquals(true, child.isSelected)
         assertEquals("com.instagram.android", scrubbed.packageName)
     }

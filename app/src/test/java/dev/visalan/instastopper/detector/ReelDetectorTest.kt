@@ -1,6 +1,7 @@
 package dev.visalan.instastopper.detector
 
 import dev.visalan.instastopper.snapshot.ScreenSnapshot
+import dev.visalan.instastopper.snapshot.SnapshotNode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,4 +23,21 @@ class ReelDetectorTest {
 
     @Test fun emptySnapshotIsNotReel() = assertEquals(false, isReel("empty"))
     @Test fun otherAppIsNotReel() = assertEquals(false, isReel("other-app-reel"))
+
+    @Test fun hiddenPlayerIsNotReel() {
+        val pager = SnapshotNode(viewId = InstagramReelRules.PLAYER_PAGER_ID, isVisibleToUser = false)
+        val snapshot = ScreenSnapshot(InstagramReelRules.PACKAGE_NAME, SnapshotNode(children = listOf(pager)))
+        assertEquals(false, ReelDetector.isReel(snapshot))
+    }
+
+    @Test fun liveLookupAsksForThePlayerId() {
+        val asked = mutableListOf<String>()
+        val reel = ReelDetector.isReel(InstagramReelRules.PACKAGE_NAME) { asked += it; true }
+        assertEquals(true, reel)
+        assertEquals(listOf(InstagramReelRules.PLAYER_PAGER_ID), asked)
+    }
+
+    @Test fun liveLookupSkipsOtherApps() {
+        assertEquals(false, ReelDetector.isReel("com.other.app") { true })
+    }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
@@ -85,7 +87,8 @@ fun periodStatsFlow(
         StatsReport.buckets(
             first, count, zone,
             events.map { StatEventRecord(StatKind.valueOf(it.kind), it.at) },
-            sessions.map { ReelSessionRecord(it.startAt, it.endAt) },
+            // An open session ends at its last heartbeat, so a killed service cannot inflate minutes.
+            sessions.map { ReelSessionRecord(it.startAt, it.endAt ?: it.lastSeenAt) },
             now,
         )
     }
@@ -106,7 +109,10 @@ fun StatsScreen(refreshKey: Int, onBack: () -> Unit) {
     val last = first.plusDays(dayCountOf(mode, anchor).toLong() - 1)
     val isCurrent = !last.isBefore(today)
 
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         Text("Stats", style = MaterialTheme.typography.headlineMedium)
         TabRow(selectedTabIndex = mode.ordinal) {
             StatsMode.entries.forEach { m ->

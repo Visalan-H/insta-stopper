@@ -19,9 +19,9 @@ object Phrases {
         "Productivity is for other people today",
     )
 
-    /** Lowercase, trim, and collapse runs of whitespace so typing slips do not matter. */
+    /** Lowercase, drop punctuation, trim, and collapse runs of whitespace, so only the words matter. */
     fun normalize(text: String): String =
-        text.trim().lowercase().replace(Regex("""\s+"""), " ")
+        text.lowercase().replace(Regex("""[^\p{L}\p{N}\s]"""), "").trim().replace(Regex("""\s+"""), " ")
 
     fun matches(typed: String, phrase: String): Boolean = normalize(typed) == normalize(phrase)
 }
