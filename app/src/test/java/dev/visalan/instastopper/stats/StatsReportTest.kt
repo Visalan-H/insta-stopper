@@ -83,6 +83,64 @@ class StatsReportTest {
         assertEquals(DayStats(9, 1, 0, 0), report(events, s, zone = kolkata))
     }
 
+    @Test fun weekRunsMondayToSunday() {
+        // 2026-03-10 is a Tuesday
+        val p = StatsReport.weekPeriod(day, utc)
+        assertEquals(LocalDate.of(2026, 3, 9).atStartOfDay(utc).toInstant().toEpochMilli(), p.startMs)
+        assertEquals(7 * 24 * 60 * min, p.endMs - p.startMs)
+        val sunday = StatsReport.weekPeriod(LocalDate.of(2026, 3, 15), utc)
+        assertEquals(p, sunday)
+    }
+
+    @Test fun weekBucketsHaveSevenDaysStartingMonday() {
+        val monday = midnight - 24 * 60 * min
+        val s = listOf(
+            ReelSessionRecord(monday + 5 * min, monday + 8 * min),
+            ReelSessionRecord(midnight + 10 * min, midnight + 20 * min),
+        )
+        val e = listOf(StatEventRecord(StatKind.BLOCKED, midnight + 1))
+        val r = StatsReport.weekBuckets(day, utc, e, s, now = midnight + 7 * 24 * 60 * min)
+        assertEquals(7, r.days.size)
+        assertEquals(LocalDate.of(2026, 3, 9), r.days.first().first)
+        assertEquals(LocalDate.of(2026, 3, 15), r.days.last().first)
+        assertEquals(3, r.days[0].second.reelMinutes)
+        assertEquals(10, r.days[1].second.reelMinutes)
+        assertEquals(DayStats(13, 1, 0, 0), r.totals)
+    }
+
+    @Test fun sessionCrossingMidnightSplitsAcrossBuckets() {
+        val s = listOf(ReelSessionRecord(midnight - 10 * min, midnight + 4 * min))
+        val r = StatsReport.weekBuckets(day, utc, emptyList(), s, now = midnight + 24 * 60 * min)
+        assertEquals(10, r.days[0].second.reelMinutes)
+        assertEquals(4, r.days[1].second.reelMinutes)
+        assertEquals(14, r.totals.reelMinutes)
+    }
+
+    @Test fun monthBucketsMatchMonthLength() {
+        assertEquals(31, StatsReport.monthBuckets(day, utc, emptyList(), emptyList(), 0).days.size)
+        assertEquals(28, StatsReport.monthBuckets(LocalDate.of(2026, 2, 14), utc, emptyList(), emptyList(), 0).days.size)
+        assertEquals(29, StatsReport.monthBuckets(LocalDate.of(2028, 2, 1), utc, emptyList(), emptyList(), 0).days.size)
+        val feb = StatsReport.monthPeriod(LocalDate.of(2026, 2, 14), utc)
+        assertEquals(28 * 24 * 60 * min, feb.endMs - feb.startMs)
+    }
+
+    @Test fun monthBucketsPutSessionOnItsDay() {
+        val s = listOf(ReelSessionRecord(midnight + 10 * min, midnight + 25 * min))
+        val r = StatsReport.monthBuckets(day, utc, emptyList(), s, now = midnight + 30 * 24 * 60 * min)
+        assertEquals(LocalDate.of(2026, 3, 1), r.days.first().first)
+        assertEquals(15, r.days[9].second.reelMinutes)
+        assertEquals(15, r.totals.reelMinutes)
+    }
+
+    @Test fun weekBucketsUseLocalDaysInNonUtcZone() {
+        val kolkata = ZoneId.of("Asia/Kolkata")
+        val localMidnight = day.atStartOfDay(kolkata).toInstant().toEpochMilli()
+        val s = listOf(ReelSessionRecord(localMidnight - 6 * min, localMidnight + 9 * min))
+        val r = StatsReport.weekBuckets(day, kolkata, emptyList(), s, now = localMidnight + 7 * 24 * 60 * min)
+        assertEquals(6, r.days[0].second.reelMinutes)
+        assertEquals(9, r.days[1].second.reelMinutes)
+    }
+
     @Test fun dstDayIsTwentyThreeHoursLong() {
         val ny = ZoneId.of("America/New_York")
         val p = StatsReport.dayPeriod(LocalDate.of(2026, 3, 8), ny)
