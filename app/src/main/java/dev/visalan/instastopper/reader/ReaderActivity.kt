@@ -59,6 +59,7 @@ class ReaderActivity : ComponentActivity() {
     private var currentOffset = 0f
 
     private var session: Deferred<Long>? = null
+    private var heartbeat: Job? = null
 
     private var lastInteraction = 0L
     private var screenOn = false
@@ -179,12 +180,25 @@ class ReaderActivity : ComponentActivity() {
     private fun startSession(uri: String) {
         if (session != null) return
         val start = System.currentTimeMillis()
-        session = appScope.async {
+        val opened = appScope.async {
+            // No session is open here, so any open row was left by a killed app.
+            dao.closeAbandonedReadingSessions()
             dao.insertReadingSession(ReadingSessionEntity(bookUri = uri, startAt = start, endAt = null))
+        }
+        session = opened
+        heartbeat = lifecycleScope.launch {
+            val id = opened.await()
+            while (true) {
+                delay(HEARTBEAT_MS)
+                val now = System.currentTimeMillis()
+                appScope.launch { dao.touchReadingSession(id, now) }
+            }
         }
     }
 
     private fun endSession() {
+        heartbeat?.cancel()
+        heartbeat = null
         val open = session ?: return
         session = null
         val end = System.currentTimeMillis()
@@ -210,6 +224,7 @@ class ReaderActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_BOOK_URI = "book_uri"
+        private const val HEARTBEAT_MS = 30_000L
 
         /** Writes outlive the activity, so a save on pause is not cancelled by finish. */
         private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
