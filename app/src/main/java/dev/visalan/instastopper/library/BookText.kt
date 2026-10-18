@@ -10,7 +10,7 @@ fun titleFromFileName(name: String?): String {
 /** Whole-number reading progress, 0 to 100, from a zero-based page and a 0..1 offset into it. */
 fun progressPercent(page: Int, offset: Float, pageCount: Int): Int {
     if (pageCount <= 0) return 0
-    val done = page.coerceIn(0, pageCount - 1) + offset.coerceIn(0f, 1f)
+    val done = page.coerceIn(0, pageCount - 1) + offset.coerceIn(0f, 1f).toDouble()
     return (done / pageCount * 100).toInt().coerceIn(0, 100)
 }
 
