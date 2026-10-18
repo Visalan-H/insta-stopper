@@ -95,6 +95,8 @@ fun ReaderScreen(
         val heightsPx = remember(book, widthPx) {
             book.pageSizes.map { (w, h) -> ReaderMath.pageHeightPx(w, h, widthPx) }
         }
+        // Changes only when zoom crosses the threshold, so pinching does not re-render every frame.
+        val renderScale by remember { derivedStateOf { ReaderMath.renderScale(scale) } }
         val page0 = ReaderMath.clampPage(startPage, book.pageCount)
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = page0,
@@ -182,7 +184,7 @@ fun ReaderScreen(
                     verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
                 ) {
                     items(book.pageCount, key = { it }) { index ->
-                        PageItem(book, index, widthPx, heightsPx[index], invert)
+                        PageItem(book, index, widthPx * renderScale, heightsPx[index], invert)
                     }
                 }
             }
@@ -196,10 +198,11 @@ fun ReaderScreen(
 }
 
 @Composable
-private fun PageItem(book: PdfBook, index: Int, widthPx: Int, heightPx: Int, invert: Boolean) {
-    var bitmap by remember(book, index, widthPx) { mutableStateOf(book.cached(index)) }
-    LaunchedEffect(book, index, widthPx) {
-        if (bitmap == null) bitmap = book.render(index, widthPx)
+private fun PageItem(book: PdfBook, index: Int, renderWidthPx: Int, heightPx: Int, invert: Boolean) {
+    var bitmap by remember(book, index) { mutableStateOf(book.cached(index)) }
+    // The old bitmap stays on screen until the sharper or smaller one is ready.
+    LaunchedEffect(book, index, renderWidthPx) {
+        if (bitmap?.width != renderWidthPx) book.render(index, renderWidthPx)?.let { bitmap = it }
     }
     val heightDp = with(LocalDensity.current) { heightPx.toDp() }
     val shown = bitmap

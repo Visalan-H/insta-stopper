@@ -53,4 +53,11 @@ class ReaderMathTest {
         assertEquals(180_000L, ScreenOnPolicy.remainingMs(last, last))
         assertEquals(0L, ScreenOnPolicy.remainingMs(last + 999_999, last))
     }
+
+    @Test fun `zoom past one and a half renders at double width`() {
+        assertEquals(1, ReaderMath.renderScale(1f))
+        assertEquals(1, ReaderMath.renderScale(1.49f))
+        assertEquals(2, ReaderMath.renderScale(1.5f))
+        assertEquals(2, ReaderMath.renderScale(4f))
+    }
 }

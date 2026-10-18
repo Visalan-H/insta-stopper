@@ -32,6 +32,9 @@ object ReaderMath {
     fun pageLabel(page: Int, pageCount: Int): String =
         "${clampPage(page, pageCount) + 1} / $pageCount"
 
+    /** Pages render at twice the width once zoomed past 1.5x, so text stays sharp. Higher costs too much memory. */
+    fun renderScale(zoom: Float): Int = if (zoom >= 1.5f) 2 else 1
+
     /** Bitmap cache gets about an eighth of the heap. */
     fun cacheBudgetBytes(maxMemory: Long): Int = (maxMemory / 8).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 }
