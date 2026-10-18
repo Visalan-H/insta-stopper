@@ -23,6 +23,6 @@ app/build/
 
 # local tooling and planning docs
 CLAUDE.md
-docs/
+docs/agents/
 .scratch/
 dumps/
