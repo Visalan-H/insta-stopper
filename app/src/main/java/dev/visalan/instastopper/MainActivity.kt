@@ -2,28 +2,78 @@ package dev.visalan.instastopper
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.visalan.instastopper.setup.SetupScreen
+import dev.visalan.instastopper.setup.isAccessibilityEnabled
 
 class MainActivity : ComponentActivity() {
+    private var resumeCount by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.statusBarsPadding().padding(16.dp)) {
-                        Text("Insta Stopper", style = MaterialTheme.typography.headlineMedium)
+                    var showSetup by remember { mutableStateOf(false) }
+                    BackHandler(enabled = showSetup) { showSetup = false }
+                    Column(Modifier.statusBarsPadding()) {
+                        if (showSetup) {
+                            SetupScreen(resumeCount) { showSetup = false }
+                        } else {
+                            MainScreen(resumeCount) { showSetup = true }
+                        }
                     }
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumeCount++
+    }
+}
+
+@Composable
+private fun MainScreen(refreshKey: Int, onOpenSetup: () -> Unit) {
+    val context = LocalContext.current
+    val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Insta Stopper", style = MaterialTheme.typography.headlineMedium)
+        if (!enabled) {
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Text(
+                    "The Accessibility Service is off. Insta Stopper cannot watch Reels until you turn it on.",
+                    Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+        Button(onClick = onOpenSetup) { Text("Open setup") }
     }
 }
