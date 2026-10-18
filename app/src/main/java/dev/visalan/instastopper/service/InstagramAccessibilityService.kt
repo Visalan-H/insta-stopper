@@ -207,8 +207,12 @@ class InstagramAccessibilityService : AccessibilityService() {
         // While the phrase field has focus, the active window is our own overlay, not a sign Instagram left.
         if (root?.packageName?.toString() == packageName) {
             root.recycle()
-            // Our library is up, so it opened and Instagram is gone.
-            if (state is GuardState.OpeningBook) dispatch(GuardEvent.InstagramLeftForeground)
+            // Without the overlay up, our own app is in front, for example after Read book. Instagram is gone,
+            // so end any Reel session and stop the tick until Instagram returns.
+            if (!overlay.isShowing) {
+                updateTicking(false)
+                dispatch(GuardEvent.InstagramLeftForeground)
+            }
             return
         }
         val event = if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE) {
@@ -266,7 +270,7 @@ class InstagramAccessibilityService : AccessibilityService() {
     private fun openBook() {
         try {
             startActivity(
-                Intent(this, MainActivity::class.java).addFlags(
+                Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_LIBRARY, true).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP,
                 ),
