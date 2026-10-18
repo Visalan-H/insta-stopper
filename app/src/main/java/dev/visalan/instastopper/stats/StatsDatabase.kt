@@ -62,6 +62,8 @@ abstract class StatsDatabase : RoomDatabase() {
 
         fun get(context: Context): StatsDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, StatsDatabase::class.java, "stats.db")
+                // Test builds shipped an older v1 table. Reset stats rather than crash on open.
+                .fallbackToDestructiveMigration()
                 .build().also { instance = it }
         }
     }
