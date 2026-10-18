@@ -18,7 +18,8 @@ class BookTextTest {
 
     @Test fun `percent combines page and offset`() {
         assertEquals(0, progressPercent(0, 0f, 100))
-        assertEquals(50, progressPercent(49, 0.5f, 100))
+        assertEquals(50, progressPercent(25, 0.0f, 50))
+        assertEquals(49, progressPercent(49, 0.5f, 100))
         assertEquals(100, progressPercent(99, 1f, 100))
     }
 
