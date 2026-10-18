@@ -16,11 +16,33 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        resourceConfigurations += "en"
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/*.version",
+                "/META-INF/versions/**",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/DEPENDENCIES",
+                "/kotlin/**",
+                "/DebugProbesKt.bin",
+            )
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Signed with the local debug key so the APK sideloads without a separate key.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
