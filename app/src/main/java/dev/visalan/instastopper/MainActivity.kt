@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,19 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
-import dev.visalan.instastopper.stats.StatsDatabase
-import dev.visalan.instastopper.stats.StatsMode
-import dev.visalan.instastopper.stats.periodStatsFlow
-import java.time.LocalDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,22 +74,14 @@ class MainActivity : ComponentActivity() {
 private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: () -> Unit) {
     val context = LocalContext.current
     val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
-    val todayFlow = remember(refreshKey) {
-        periodStatsFlow(StatsDatabase.get(context).dao(), StatsMode.DAY, LocalDate.now())
-    }
-    val today by todayFlow.collectAsState(initial = null)
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        LibrarySection()
-        ProtectionPanel()
-        today?.let {
-            Text(
-                "Reels today: ${it.totals.reelMinutes} min",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Read Instead", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onOpenStats) { Text("Stats", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = onOpenSetup) { Text("Setup", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (!enabled) {
             Card(
@@ -106,7 +91,7 @@ private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: ()
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Row(
-                    Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+                    Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -118,23 +103,7 @@ private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: ()
                 }
             }
         }
-        Column {
-            LinkRow("Stats", onOpenStats)
-            LinkRow("Setup", onOpenSetup)
-        }
-    }
-}
-
-@Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(label)
-            Text(">", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        ProtectionPanel()
+        LibrarySection()
     }
 }
