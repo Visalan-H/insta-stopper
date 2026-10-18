@@ -21,16 +21,48 @@ import dev.visalan.instastopper.engine.GuardEngine
 import dev.visalan.instastopper.engine.GuardEvent
 import dev.visalan.instastopper.engine.GuardState
 import dev.visalan.instastopper.overlay.BlockOverlay
+import dev.visalan.instastopper.engine.PersistedGuard
+import dev.visalan.instastopper.persistence.GuardStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class InstagramAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private val engine = GuardEngine { System.currentTimeMillis() }
+    private val engine = GuardEngine(clock = { System.currentTimeMillis() })
     private var state: GuardState = GuardState.Idle
     private lateinit var overlay: BlockOverlay
     private lateinit var audioFocus: AudioFocusController
+    private lateinit var guardStore: GuardStore
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val evaluateRunnable = Runnable { evaluate() }
+
+    private var instagramForeground = false
+    private var ticking = false
+
+    /** Lets a pass that runs out mid-reel bring the overlay back. */
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (!instagramForeground) {
+                ticking = false
+                return
+            }
+            dispatch(GuardEvent.Tick(System.currentTimeMillis()))
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun updateTicking(foreground: Boolean) {
+        instagramForeground = foreground
+        if (foreground && !ticking) {
+            ticking = true
+            handler.postDelayed(tickRunnable, TICK_MS)
+        }
+    }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -46,8 +78,14 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        overlay = BlockOverlay(this) { dispatch(GuardEvent.LeaveTapped) }
+        overlay = BlockOverlay(
+            this,
+            onLeave = { dispatch(GuardEvent.LeaveTapped) },
+            onSubmit = { dispatch(GuardEvent.PhraseSubmitted(it)) },
+        )
         audioFocus = AudioFocusController(this)
+        guardStore = GuardStore(this)
+        loadPersistedGuard()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter(ACTION_DUMP)
@@ -61,8 +99,18 @@ class InstagramAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Resume an unexpired pass after a restart. Only seeds while the engine is still idle. */
+    private fun loadPersistedGuard() {
+        ioScope.launch {
+            val seeded = guardStore.load().initialState(System.currentTimeMillis())
+            handler.post { if (state == GuardState.Idle) state = seeded }
+        }
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        ioScope.cancel()
+        instagramForeground = false
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
         try {
@@ -99,6 +147,7 @@ class InstagramAccessibilityService : AccessibilityService() {
                 root.recycle()
             }
         }
+        updateTicking(event != GuardEvent.InstagramLeftForeground)
         dispatch(event)
     }
 
@@ -110,7 +159,10 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private fun perform(effect: GuardEffect) {
         when (effect) {
-            GuardEffect.ShowOverlay -> overlay.show()
+            is GuardEffect.ShowOverlay -> overlay.show(effect.phrase)
+            GuardEffect.ShowPhraseError -> overlay.showError()
+            is GuardEffect.PersistGuardState ->
+                ioScope.launch { guardStore.save(PersistedGuard(effect.passUntil)) }
             GuardEffect.HideOverlay -> overlay.hide()
             GuardEffect.RequestAudioFocus -> audioFocus.request()
             GuardEffect.ReleaseAudioFocus -> audioFocus.release()
@@ -150,5 +202,6 @@ class InstagramAccessibilityService : AccessibilityService() {
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val DEBOUNCE_MS = 300L
         private const val RECHECK_MS = 600L
+        private const val TICK_MS = 15_000L
     }
 }
