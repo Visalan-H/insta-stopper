@@ -2,7 +2,6 @@ package dev.visalan.instastopper.library
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,21 +10,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -45,8 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.visalan.instastopper.reader.ReaderActivity
-import dev.visalan.instastopper.ui.theme.primaryButtonColors
+import dev.visalan.instastopper.ui.theme.Editorial
 import kotlinx.coroutines.launch
+
+private const val HOME_LIST_SIZE = 3
 
 /** Opens the system picker for PDFs and adds whatever the user picks. */
 @Composable
@@ -60,7 +58,7 @@ private fun rememberAddBooks(): () -> Unit {
     return { picker.launch(arrayOf("application/pdf")) }
 }
 
-/** Main screen part: the book to continue, or a first-run prompt, and the way into the Library. */
+/** Main screen part: the book to continue, a few others, and the way into the Library. */
 @Composable
 fun HomeReading(onOpenLibrary: () -> Unit) {
     val context = LocalContext.current
@@ -69,24 +67,59 @@ fun HomeReading(onOpenLibrary: () -> Unit) {
     val last by remember { dao.lastOpenedFlow() }.collectAsState(initial = null)
     val addBooks = rememberAddBooks()
     val all = books ?: return
+    val open = { book: BookEntity -> context.startActivity(ReaderActivity.intent(context, book.uri)) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
         val hero = last
-        when {
-            hero != null -> ContinueCard(hero) { context.startActivity(ReaderActivity.intent(context, hero.uri)) }
-            all.isEmpty() -> EmptyState(addBooks)
-        }
-        if (all.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpenLibrary),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Library", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        if (hero != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionLabel("Continue reading")
                 Text(
-                    if (all.size == 1) "1 book" else "${all.size} books",
+                    hero.title,
+                    Modifier.clickable { open(hero) },
+                    style = Editorial.Heading,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Progress(hero)
+                TextLink("Continue  →") { open(hero) }
+            }
+        } else if (all.isEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Add a book to start reading.", style = Editorial.Heading)
+                Text(
+                    "Pick PDFs you already have. Each one remembers its page.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text("  >", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextLink("+  Add a PDF", addBooks)
+            }
+        }
+
+        if (all.isNotEmpty()) {
+            val others = all.filter { it.uri != hero?.uri }
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel("Library", Modifier.weight(1f))
+                    TextButton(onClick = onOpenLibrary) {
+                        Text("See all  →", style = Editorial.Link, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                others.take(HOME_LIST_SIZE).forEach { book ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { open(book) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(book.title, Modifier.weight(1f), style = Editorial.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${progressPercent(book.lastPage, book.lastPageOffset, book.pageCount)}%",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                TextLink("+  Add book", addBooks)
             }
         }
     }
@@ -106,33 +139,28 @@ fun LibraryScreen(onBack: () -> Unit) {
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Library", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text("Library", Modifier.weight(1f), style = Editorial.Heading)
             TextButton(onClick = onBack) { Text("Back", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (books.isEmpty()) {
-            Text("No books yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Column {
-                books.forEach { book ->
-                    BookRow(
-                        book,
-                        onOpen = { context.startActivity(ReaderActivity.intent(context, book.uri)) },
-                        onRename = { renaming = book },
-                        onRemove = { removing = book },
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Column {
+            if (books.isEmpty()) {
+                Text("No books yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            books.forEach { book ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                BookRow(
+                    book,
+                    onOpen = { context.startActivity(ReaderActivity.intent(context, book.uri)) },
+                    onRename = { renaming = book },
+                    onRemove = { removing = book },
+                )
+            }
+            if (books.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+            TextLink("+  Add book", addBooks)
         }
-        Button(
-            onClick = addBooks,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = MaterialTheme.shapes.medium,
-            colors = primaryButtonColors(),
-        ) { Text("Add book", style = MaterialTheme.typography.labelLarge) }
     }
 
     renaming?.let { book ->
@@ -165,6 +193,46 @@ fun LibraryScreen(onBack: () -> Unit) {
 }
 
 @Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text.uppercase(), modifier, style = Editorial.Label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A quiet action: text with no fill, 48 dp tall for the thumb. */
+@Composable
+private fun TextLink(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = Editorial.Link)
+    }
+}
+
+@Composable
+private fun Progress(book: BookEntity) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "${pageLabel(book.lastPage, book.pageCount)}  ·  ${progressPercent(book.lastPage, book.lastPageOffset, book.pageCount)}%",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Bar(progressFraction(book.lastPage, book.lastPageOffset, book.pageCount), 2.dp)
+    }
+}
+
+@Composable
+private fun Bar(fraction: Float, height: Dp, modifier: Modifier = Modifier.fillMaxWidth()) {
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = modifier.height(height),
+        color = MaterialTheme.colorScheme.onSurface,
+        trackColor = MaterialTheme.colorScheme.outline,
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+}
+
+@Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current) }
     val trimmed = text.trim()
@@ -191,87 +259,31 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
 }
 
 @Composable
-private fun EmptyState(onAdd: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Add a PDF to start reading.", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Pick the books you already have. Each one remembers its page.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Button(
-            onClick = onAdd,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = MaterialTheme.shapes.medium,
-            colors = primaryButtonColors(),
-        ) { Text("Add a PDF", style = MaterialTheme.typography.labelLarge) }
-    }
-}
-
-@Composable
-private fun ContinueCard(book: BookEntity, onClick: () -> Unit) {
-    Card(
-        onClick,
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Continue reading", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(pageLabel(book.lastPage, book.pageCount), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Bar(progressFraction(book.lastPage, book.lastPageOffset, book.pageCount), 8.dp)
-            Button(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = MaterialTheme.shapes.medium,
-                colors = primaryButtonColors(),
-            ) { Text("Continue", style = MaterialTheme.typography.labelLarge) }
-        }
-    }
-}
-
-@Composable
-private fun Bar(fraction: Float, height: Dp, modifier: Modifier = Modifier.fillMaxWidth()) {
-    LinearProgressIndicator(
-        progress = { fraction },
-        modifier = modifier.height(height),
-        color = MaterialTheme.colorScheme.onSurface,
-        trackColor = MaterialTheme.colorScheme.outline,
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
-    )
-}
-
-@Composable
 private fun BookRow(book: BookEntity, onOpen: () -> Unit, onRename: () -> Unit, onRemove: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.Top) {
+        Column(
+            Modifier.weight(1f).clickable(onClick = onOpen),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                Modifier.weight(1f).clickable(onClick = onOpen).padding(vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Bar(progressFraction(book.lastPage, book.lastPageOffset, book.pageCount), 3.dp, Modifier.weight(1f))
-                    Text(
-                        "${progressPercent(book.lastPage, book.lastPageOffset, book.pageCount)}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            IconButton(onClick = onRename) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Rename ${book.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Remove ${book.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(book.title, style = Editorial.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Progress(book)
+        }
+        // Small and level with the title, so the icons sit beside the book rather than on top of it.
+        IconButton(onClick = onRename, Modifier.padding(start = 8.dp).size(40.dp)) {
+            Icon(
+                Icons.Outlined.Edit,
+                contentDescription = "Rename ${book.title}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        IconButton(onClick = onRemove, Modifier.size(40.dp)) {
+            Icon(
+                Icons.Outlined.Delete,
+                contentDescription = "Remove ${book.title}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
