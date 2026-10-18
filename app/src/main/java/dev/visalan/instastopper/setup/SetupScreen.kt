@@ -1,6 +1,10 @@
 package dev.visalan.instastopper.setup
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,8 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -35,14 +40,14 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
     val steps = remember(refreshKey) {
         listOf(
             Step(
-                "1. Enable the Accessibility Service",
+                "1. Accessibility service",
                 "Open Accessibility, pick Insta Stopper, and turn it on.",
                 "Open Accessibility settings",
                 toStepState(isAccessibilityEnabled(context)),
                 ::openAccessibilitySettings,
             ),
             Step(
-                "2. Allow restricted settings",
+                "2. Restricted settings",
                 "Android 13 and later blocks accessibility for sideloaded apps. " +
                     "Open App info, tap the ⋮ menu at the top right, then tap " +
                     "\"Allow restricted settings\". If the menu item is missing, " +
@@ -52,7 +57,7 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
                 ::openAppInfo,
             ),
             Step(
-                "3. Turn on Autostart (Xiaomi)",
+                "3. Autostart (Xiaomi)",
                 "Find Insta Stopper in the Autostart list and switch it on. " +
                     "If the list does not open, go to App info, then Autostart.",
                 "Open Autostart",
@@ -60,7 +65,7 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
                 ::openAutostart,
             ),
             Step(
-                "4. Set battery to No restrictions",
+                "4. Battery",
                 "Allow the app to ignore battery optimization. On Xiaomi, also open " +
                     "App info, then Battery saver, and choose \"No restrictions\".",
                 "Open battery settings",
@@ -73,34 +78,50 @@ fun SetupScreen(refreshKey: Int, onBack: () -> Unit) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Setup", style = MaterialTheme.typography.headlineMedium)
         for (step in steps) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(step.title, style = MaterialTheme.typography.titleMedium)
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(step.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        val done = step.state == StepState.Done
+                        Text(
+                            when (step.state) {
+                                StepState.Done -> "Done"
+                                StepState.NotDone -> "To do"
+                                StepState.CheckManually -> "Check"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (done) FontWeight.Normal else FontWeight.Bold,
+                            color = if (done) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
                     Text(
-                        when (step.state) {
-                            StepState.Done -> "Done"
-                            StepState.NotDone -> "Not done"
-                            StepState.CheckManually -> "Check manually"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = when (step.state) {
-                            StepState.Done -> MaterialTheme.colorScheme.primary
-                            StepState.NotDone -> MaterialTheme.colorScheme.error
-                            StepState.CheckManually -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        step.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(step.body, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { step.open(context) }) { Text(step.button) }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = { step.open(context) },
+                        shape = MaterialTheme.shapes.small,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    ) { Text(step.button) }
                 }
             }
         }
-        OutlinedButton(onClick = onBack) { Text("Back") }
+        TextButton(onClick = onBack) { Text("Back") }
     }
 }
