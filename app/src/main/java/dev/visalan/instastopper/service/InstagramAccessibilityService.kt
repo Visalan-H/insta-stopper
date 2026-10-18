@@ -28,6 +28,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import dev.visalan.instastopper.stats.StatsDatabase
+import dev.visalan.instastopper.stats.StatsRecorder
+import java.util.concurrent.Executors
 
 class InstagramAccessibilityService : AccessibilityService() {
 
@@ -38,6 +42,14 @@ class InstagramAccessibilityService : AccessibilityService() {
     private lateinit var audioFocus: AudioFocusController
     private lateinit var guardStore: GuardStore
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var stats: StatsRecorder
+
+    /** One thread keeps stat writes in the order the engine emitted them. */
+    private val statsExecutor = Executors.newSingleThreadExecutor()
+
+    private fun statsWrite(block: suspend () -> Unit) {
+        statsExecutor.execute { runBlocking { block() } }
+    }
 
     private val evaluateRunnable = Runnable { evaluate() }
 
@@ -85,6 +97,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         )
         audioFocus = AudioFocusController(this)
         guardStore = GuardStore(this)
+        stats = StatsRecorder(StatsDatabase.get(this).dao())
+        statsWrite { stats.recoverFromCrash() }
         loadPersistedGuard()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (BuildConfig.DEBUG) {
@@ -109,6 +123,11 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        if (::stats.isInitialized) {
+            val now = System.currentTimeMillis()
+            statsWrite { stats.endSession(now) }
+        }
+        statsExecutor.shutdown()
         ioScope.cancel()
         instagramForeground = false
         if (::overlay.isInitialized) overlay.hide()
@@ -173,6 +192,9 @@ class InstagramAccessibilityService : AccessibilityService() {
                 handler.postDelayed(evaluateRunnable, RECHECK_MS)
             }
             GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
+            is GuardEffect.RecordStat -> statsWrite { stats.record(effect.kind, effect.at) }
+            is GuardEffect.ReelSessionStarted -> statsWrite { stats.startSession(effect.at) }
+            is GuardEffect.ReelSessionEnded -> statsWrite { stats.endSession(effect.at) }
         }
     }
 

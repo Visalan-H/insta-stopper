@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.visalan.instastopper.setup.SetupScreen
 import dev.visalan.instastopper.setup.isAccessibilityEnabled
+import dev.visalan.instastopper.stats.StatsScreen
 
 class MainActivity : ComponentActivity() {
     private var resumeCount by mutableIntStateOf(0)
@@ -37,12 +38,16 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
                     var showSetup by remember { mutableStateOf(false) }
+                    var showStats by remember { mutableStateOf(false) }
                     BackHandler(enabled = showSetup) { showSetup = false }
+                    BackHandler(enabled = showStats) { showStats = false }
                     Column(Modifier.statusBarsPadding()) {
-                        if (showSetup) {
+                        if (showStats) {
+                            StatsScreen(resumeCount) { showStats = false }
+                        } else if (showSetup) {
                             SetupScreen(resumeCount) { showSetup = false }
                         } else {
-                            MainScreen(resumeCount) { showSetup = true }
+                            MainScreen(resumeCount, onOpenStats = { showStats = true }) { showSetup = true }
                         }
                     }
                 }
@@ -57,7 +62,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MainScreen(refreshKey: Int, onOpenSetup: () -> Unit) {
+private fun MainScreen(refreshKey: Int, onOpenStats: () -> Unit, onOpenSetup: () -> Unit) {
     val context = LocalContext.current
     val enabled = remember(refreshKey) { isAccessibilityEnabled(context) }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -75,5 +80,6 @@ private fun MainScreen(refreshKey: Int, onOpenSetup: () -> Unit) {
             }
         }
         Button(onClick = onOpenSetup) { Text("Open setup") }
+        Button(onClick = onOpenStats) { Text("Stats") }
     }
 }
