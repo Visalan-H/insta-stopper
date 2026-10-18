@@ -38,6 +38,10 @@ object ReaderMath {
     /** Pages render at twice the width once zoomed past 1.5x, so text stays sharp. Higher costs too much memory. */
     fun renderScale(zoom: Float): Int = if (zoom >= 1.5f) 2 else 1
 
+    /** Render width for a page, capped so one zoomed bitmap stays near 16 MB. */
+    fun renderWidth(widthPx: Int, zoom: Float, capPx: Int = 2048): Int =
+        min(widthPx * renderScale(zoom), max(widthPx, capPx))
+
     /** Bitmap cache gets about an eighth of the heap. */
     fun cacheBudgetBytes(maxMemory: Long): Int = (maxMemory / 8).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 }
