@@ -9,7 +9,12 @@ import android.view.MenuItem
 import android.widget.EditText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
@@ -101,14 +106,28 @@ private fun ProtectionPanelContent(store: GuardStore, loaded: Protection) {
     }
 
     val protection = sw.protection
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(statusText(protection, now), style = MaterialTheme.typography.headlineMedium)
-        when (val f = flow) {
-            OffFlow.Idle -> if (protection == Protection.Active) {
-                OutlinedAction("Turn off") { sw.start(); refresh() }
-            } else {
-                PrimaryAction("Turn on") { sw.turnOn(); persist(); refresh() }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (flow == OffFlow.Idle) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(statusText(protection, now), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (protection == Protection.Active) {
+                    TextButton(onClick = { sw.start(); refresh() }) { Text("Turn off") }
+                } else {
+                    TextButton(onClick = { sw.turnOn(); persist(); refresh() }) { Text("Turn on") }
+                }
             }
+        } else {
+            Text(statusText(protection, now), style = MaterialTheme.typography.titleMedium)
+        }
+        when (val f = flow) {
+            OffFlow.Idle -> Unit
             is OffFlow.Countdown -> {
                 val left = ((f.endsAt - now + 999) / 1000).coerceAtLeast(0)
                 Text("Wait $left seconds. Think about it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,8 +151,8 @@ private fun ProtectionPanelContent(store: GuardStore, loaded: Protection) {
 }
 
 private fun statusText(protection: Protection, now: Long): String = when (protection) {
-    Protection.Active -> "Protecting you from Reels"
-    Protection.Off -> "Off"
+    Protection.Active -> "Blocking Reels"
+    Protection.Off -> "Protection is off"
     is Protection.Paused -> {
         val minutes = ((protection.until - now + 59_999) / 60_000).coerceAtLeast(1)
         "Paused, $minutes min left"
