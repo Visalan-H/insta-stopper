@@ -12,8 +12,31 @@ import dev.visalan.instastopper.BuildConfig
 import dev.visalan.instastopper.snapshot.NodeInfoAdapter
 import dev.visalan.instastopper.snapshot.scrubbed
 import java.io.File
+import android.os.Handler
+import android.os.Looper
+import dev.visalan.instastopper.audio.AudioFocusController
+import dev.visalan.instastopper.detector.ReelDetector
+import dev.visalan.instastopper.engine.GuardEffect
+import dev.visalan.instastopper.engine.GuardEngine
+import dev.visalan.instastopper.engine.GuardEvent
+import dev.visalan.instastopper.engine.GuardState
+import dev.visalan.instastopper.overlay.BlockOverlay
 
 class InstagramAccessibilityService : AccessibilityService() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val engine = GuardEngine { System.currentTimeMillis() }
+    private var state: GuardState = GuardState.Idle
+    private lateinit var overlay: BlockOverlay
+    private lateinit var audioFocus: AudioFocusController
+
+    private val evaluateRunnable = Runnable { evaluate() }
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            dispatch(GuardEvent.ScreenOff)
+        }
+    }
 
     private val dumpReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -23,6 +46,9 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        overlay = BlockOverlay(this) { dispatch(GuardEvent.LeaveTapped) }
+        audioFocus = AudioFocusController(this)
+        registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter(ACTION_DUMP)
             if (Build.VERSION.SDK_INT >= 33) {
@@ -36,6 +62,13 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::overlay.isInitialized) overlay.hide()
+        if (::audioFocus.isInitialized) audioFocus.release()
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
         if (BuildConfig.DEBUG) {
             try {
                 unregisterReceiver(dumpReceiver)
@@ -46,7 +79,49 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Detection arrives in a later ticket.
+        if (event == null) return
+        handler.removeCallbacks(evaluateRunnable)
+        handler.postDelayed(evaluateRunnable, DEBOUNCE_MS)
+    }
+
+    /** Looks at the screen and feeds the engine what it sees. */
+    @Suppress("DEPRECATION") // recycle() still matters on API 26 to 32
+    private fun evaluate() {
+        val root = rootInActiveWindow
+        val event = if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE) {
+            // The service only hears Instagram, so no Instagram window means it left.
+            GuardEvent.InstagramLeftForeground
+        } else {
+            try {
+                val snapshot = NodeInfoAdapter.toSnapshot(root)
+                if (ReelDetector.isReel(snapshot)) GuardEvent.ReelScreenShown else GuardEvent.ReelScreenGone
+            } finally {
+                root.recycle()
+            }
+        }
+        dispatch(event)
+    }
+
+    private fun dispatch(event: GuardEvent) {
+        val transition = engine.handle(state, event)
+        state = transition.state
+        transition.effects.forEach(::perform)
+    }
+
+    private fun perform(effect: GuardEffect) {
+        when (effect) {
+            GuardEffect.ShowOverlay -> overlay.show()
+            GuardEffect.HideOverlay -> overlay.hide()
+            GuardEffect.RequestAudioFocus -> audioFocus.request()
+            GuardEffect.ReleaseAudioFocus -> audioFocus.release()
+            GuardEffect.PressBack -> {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                // Look again once the screen has had time to change.
+                handler.removeCallbacks(evaluateRunnable)
+                handler.postDelayed(evaluateRunnable, RECHECK_MS)
+            }
+            GuardEffect.PressHome -> performGlobalAction(GLOBAL_ACTION_HOME)
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -72,5 +147,8 @@ class InstagramAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_DUMP = "dev.visalan.instastopper.DUMP"
         private const val TAG = "InstaStopper"
+        private const val INSTAGRAM_PACKAGE = "com.instagram.android"
+        private const val DEBOUNCE_MS = 300L
+        private const val RECHECK_MS = 600L
     }
 }
