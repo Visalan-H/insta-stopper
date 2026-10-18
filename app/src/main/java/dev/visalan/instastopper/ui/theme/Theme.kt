@@ -86,3 +86,15 @@ fun primaryButtonColors() = ButtonDefaults.buttonColors(
     disabledContainerColor = Palette.Outline,
     disabledContentColor = Palette.TextDisabled,
 )
+
+/**
+ * Editorial type for the reading screens: serif for book titles and headings, small spaced
+ * capitals for section labels. The serif is the system one, so it adds nothing to the APK.
+ */
+object Editorial {
+    val Heading = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 30.sp, lineHeight = 38.sp)
+    val Title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 28.sp)
+    val Brand = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp)
+    val Label = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 1.6.sp)
+    val Link = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp)
+}
