@@ -22,10 +22,12 @@ fun progressFraction(page: Int, offset: Float, pageCount: Int): Float =
 fun pageLabel(page: Int, pageCount: Int): String =
     "Page ${(page + 1).coerceIn(1, maxOf(pageCount, 1))} of $pageCount"
 
-private val SITE = Regex("""(?i)\b(?:www\.)?[a-z0-9-]+\.(?:com|org|net|io|in|to|me)\b""")
+// A domain is never followed by another dotted word, which keeps names like "Python.in.a.Nutshell".
+private val SITE = Regex("""(?i)\b(?:www\.)?[a-z0-9-]+\.(?:com|org|net|io|in|to|me)\b(?!\.\w)""")
 private val EMPTY_BRACKETS = Regex("""[(\[{]\s*[)\]}]""")
 private val SPACES = Regex("""\s+""")
-private val BY_AUTHOR = Regex("""(?i)^(.+?)\s+by\s+\S+(?:\s+\S+){0,3}$""")
+// An author is two to four words, as in "by Cal Newport". A single word could be part of the title.
+private val BY_AUTHOR = Regex("""(?i)^(.+?)\s+by\s+(\S+(?:\s+\S+){1,3})$""")
 private val SMALL_WORDS = setOf(
     "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "vs", "with",
 )
@@ -42,7 +44,9 @@ fun cleanTitle(raw: String): String {
     t = SPACES.replace(t, " ").trim().trim('-', '.', ',', ' ', '\u2013')
     BY_AUTHOR.find(t)?.let { m ->
         val head = m.groupValues[1].trim().trimEnd('-', ',', ' ')
-        if (head.split(' ').size >= 3) t = head
+        // "by the Sea" is part of a title. Names do not contain small words like "the".
+        val looksLikeName = m.groupValues[2].split(' ').none { it.lowercase() in SMALL_WORDS }
+        if (head.split(' ').size >= 3 && looksLikeName) t = head
     }
     if (t.none { it.isUpperCase() }) {
         t = t.split(' ').mapIndexed { i, w ->

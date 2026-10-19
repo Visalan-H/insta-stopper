@@ -49,4 +49,11 @@ class BookTextTest {
         assertEquals("Atomic Habits", cleanTitle("Atomic Habits"))
         assertEquals("Untitled", cleanTitle("  "))
     }
+
+    @Test fun `clean title keeps title words that only look like an author or a site`() {
+        assertEquals("Life Is Better by the Sea", cleanTitle("Life Is Better by the Sea"))
+        assertEquals("Learning to Stand by Yourself", cleanTitle("Learning to Stand by Yourself"))
+        assertEquals("Python.in.a.Nutshell", cleanTitle("Python.in.a.Nutshell"))
+        assertEquals("Deep Work Rules for Focus", cleanTitle("Deep Work Rules for Focus by Cal Newport"))
+    }
 }
