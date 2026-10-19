@@ -1,32 +1,28 @@
 package dev.visalan.instastopper.ui
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.text.InputFilter
 import android.text.InputType
+import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.ui.text.font.FontWeight
-import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
-import dev.visalan.instastopper.ui.theme.PaletteInt
-import dev.visalan.instastopper.ui.theme.primaryButtonColors
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,8 +33,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -48,6 +46,8 @@ import dev.visalan.instastopper.engine.OffFlow
 import dev.visalan.instastopper.engine.Protection
 import dev.visalan.instastopper.engine.ProtectionSwitch
 import dev.visalan.instastopper.persistence.GuardStore
+import dev.visalan.instastopper.ui.theme.PaletteInt
+import dev.visalan.instastopper.ui.theme.primaryButtonColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

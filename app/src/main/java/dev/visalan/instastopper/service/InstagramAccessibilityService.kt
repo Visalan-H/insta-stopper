@@ -6,35 +6,35 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import dev.visalan.instastopper.BuildConfig
-import dev.visalan.instastopper.snapshot.NodeInfoAdapter
-import dev.visalan.instastopper.snapshot.scrubbed
-import java.io.File
-import android.os.Handler
-import android.os.Looper
+import dev.visalan.instastopper.MainActivity
 import dev.visalan.instastopper.audio.AudioFocusController
 import dev.visalan.instastopper.detector.ReelDetector
 import dev.visalan.instastopper.engine.GuardEffect
 import dev.visalan.instastopper.engine.GuardEngine
 import dev.visalan.instastopper.engine.GuardEvent
 import dev.visalan.instastopper.engine.GuardState
-import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.engine.PersistedGuard
 import dev.visalan.instastopper.engine.Protection
+import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.persistence.GuardStore
-import dev.visalan.instastopper.MainActivity
+import dev.visalan.instastopper.snapshot.NodeInfoAdapter
+import dev.visalan.instastopper.snapshot.scrubbed
+import dev.visalan.instastopper.stats.StatsDatabase
+import dev.visalan.instastopper.stats.StatsRecorder
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import dev.visalan.instastopper.stats.StatsDatabase
-import dev.visalan.instastopper.stats.StatsRecorder
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 
 class InstagramAccessibilityService : AccessibilityService() {
 
