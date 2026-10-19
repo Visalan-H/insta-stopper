@@ -49,7 +49,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openLibraryIfAsked(intent)
+        // A recreate keeps the page the user was on. Only a fresh start follows the launch request.
+        val saved = savedInstanceState?.getString(KEY_PAGE)
+        if (saved != null) page = Page.valueOf(saved) else openLibraryIfAsked(intent)
         setContent {
             InstaStopperTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -82,6 +84,11 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_LIBRARY, false) == true) page = Page.Library
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PAGE, page.name)
+    }
+
     override fun onResume() {
         super.onResume()
         resumeCount++
@@ -89,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_LIBRARY = "open_library"
+        private const val KEY_PAGE = "page"
     }
 }
 
