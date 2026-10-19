@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import dev.visalan.instastopper.stats.StatsDatabase
 import dev.visalan.instastopper.stats.StatsRecorder
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class InstagramAccessibilityService : AccessibilityService() {
 
@@ -50,8 +51,12 @@ class InstagramAccessibilityService : AccessibilityService() {
     /** One thread keeps stat writes in the order the engine emitted them. */
     private val statsExecutor = Executors.newSingleThreadExecutor()
 
+    /** Writes that arrive after shutdown are dropped, since the service is already gone. */
     private fun statsWrite(block: suspend () -> Unit) {
-        statsExecutor.execute { runBlocking { block() } }
+        try {
+            statsExecutor.execute { runBlocking { block() } }
+        } catch (_: RejectedExecutionException) {
+        }
     }
 
     private var evaluatePending = false
@@ -166,13 +171,14 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        // Stop the protection collector first, so it cannot post more work behind the cleanup.
+        ioScope.cancel()
         handler.removeCallbacksAndMessages(null)
         if (::stats.isInitialized) {
             val now = System.currentTimeMillis()
             statsWrite { stats.endSession(now) }
         }
         statsExecutor.shutdown()
-        ioScope.cancel()
         instagramForeground = false
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
