@@ -53,10 +53,10 @@ class GuardEngineTest {
         )
     }
 
-    @Test fun readTappedHidesOverlayOpensBookAndKeepsFocus() {
+    @Test fun readTappedOpensBookBeforeHidingOverlayAndKeepsFocus() {
         val (state, effects) = run(blocked, GuardEvent.ReadTapped)
         assertEquals(GuardState.OpeningBook(now), state)
-        assertEquals(listOf(GuardEffect.HideOverlay, GuardEffect.OpenBook), effects)
+        assertEquals(listOf(GuardEffect.OpenBook, GuardEffect.HideOverlay), effects)
     }
 
     @Test fun reelShownBeforeTimeoutDoesNothingWhileOpeningBook() {

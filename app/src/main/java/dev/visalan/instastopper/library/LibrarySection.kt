@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.visalan.instastopper.reader.ReaderActivity
 import dev.visalan.instastopper.ui.theme.Editorial
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 private const val HOME_LIST_SIZE = 3
@@ -63,14 +64,14 @@ private fun rememberAddBooks(): () -> Unit {
 fun HomeReading(onOpenLibrary: () -> Unit) {
     val context = LocalContext.current
     val dao = remember { LibraryDatabase.get(context).dao() }
-    val books by remember { dao.books() }.collectAsState(initial = null)
-    val last by remember { dao.lastOpenedFlow() }.collectAsState(initial = null)
+    // Both arrive together, so the book to continue never pops in after the list.
+    val loaded by remember { dao.books().combine(dao.lastOpenedFlow()) { all, last -> all to last } }
+        .collectAsState(initial = null)
     val addBooks = rememberAddBooks()
-    val all = books ?: return
+    val (all, hero) = loaded ?: return
     val open = { book: BookEntity -> context.startActivity(ReaderActivity.intent(context, book.uri)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
-        val hero = last
         if (hero != null) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionLabel("Continue reading")
@@ -132,8 +133,10 @@ fun LibraryScreen(onBack: () -> Unit) {
     val dao = remember { LibraryDatabase.get(context).dao() }
     val importer = remember { BookImporter(context, dao) }
     val scope = rememberCoroutineScope()
-    val books by remember { dao.books() }.collectAsState(initial = emptyList())
+    val loaded by remember { dao.books() }.collectAsState(initial = null)
     val addBooks = rememberAddBooks()
+    // Nothing until the first read, so an empty list never flashes "No books yet".
+    val books = loaded ?: return
     var renaming by remember { mutableStateOf<BookEntity?>(null) }
     var removing by remember { mutableStateOf<BookEntity?>(null) }
 

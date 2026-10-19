@@ -87,14 +87,13 @@ interface LibraryDao {
 }
 
 /** Kept apart from stats.db so a stats schema reset never wipes reading progress. */
-@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 3, exportSchema = false)
+@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 3, exportSchema = true)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao
 
     companion object {
         @Volatile private var instance: LibraryDatabase? = null
 
-        /** Early builds shipped version 1 with and without lastSeenAt, so add the column only if it is missing. */
         /** Tidies titles saved from raw file names before cleanup existed. */
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -108,6 +107,7 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        /** Early builds shipped version 1 with and without lastSeenAt, so add the column only if it is missing. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 val hasColumn = db.query("PRAGMA table_info(reading_session)").use { c ->
@@ -121,10 +121,16 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        const val NAME = "library.db"
+
         fun get(context: Context): LibraryDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                .build().also { instance = it }
+            instance ?: open(context).also { instance = it }
         }
+
+        /** A fresh connection with every migration. Tests use it to skip the shared instance. */
+        internal fun open(context: Context): LibraryDatabase =
+            Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .build()
     }
 }

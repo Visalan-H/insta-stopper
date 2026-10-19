@@ -75,4 +75,20 @@ class ReaderMathTest {
         assertEquals(2048, ReaderMath.renderWidth(1440, 3f))
         assertEquals(2560, ReaderMath.renderWidth(2560, 3f))
     }
+
+    @Test fun `normal pages keep their render width`() {
+        assertEquals(1080, ReaderMath.fitWidth(595, 842, 1080))
+        assertEquals(2048, ReaderMath.fitWidth(595, 842, 2048))
+    }
+
+    @Test fun `a very tall page is narrowed to stay under the texture limit`() {
+        val w = ReaderMath.fitWidth(600, 20_000, 1080)
+        assertTrue(w < 1080)
+        assertTrue(ReaderMath.pageHeightPx(600, 20_000, w) <= 4096)
+    }
+
+    @Test fun `a huge page is narrowed to stay under the pixel budget`() {
+        val w = ReaderMath.fitWidth(1000, 1000, 4000)
+        assertTrue(w.toLong() * ReaderMath.pageHeightPx(1000, 1000, w) <= 2048L * 3072)
+    }
 }

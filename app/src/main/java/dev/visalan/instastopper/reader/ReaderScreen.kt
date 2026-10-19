@@ -1,19 +1,8 @@
 package dev.visalan.instastopper.reader
 
 import androidx.compose.foundation.Image
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -28,22 +17,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -65,8 +62,11 @@ import androidx.compose.ui.unit.dp
 import dev.visalan.instastopper.ui.theme.Palette
 import dev.visalan.instastopper.ui.theme.primaryButtonColors
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** Page colours flipped to light text on dark, softened so white lands on near black. */
 private val InvertFilter = ColorFilter.colorMatrix(
@@ -119,6 +119,9 @@ fun ReaderScreen(
         )
 
         fun position(): Pair<Int, Float> {
+            // The last page can never scroll its top off screen, so the end of the book counts as its bottom.
+            val laidOut = listState.layoutInfo.totalItemsCount > 0
+            if (laidOut && !listState.canScrollForward) return (book.pageCount - 1) to 1f
             val p = listState.firstVisibleItemIndex
             return p to ReaderMath.offsetFraction(listState.firstVisibleItemScrollOffset, heightsPx.getOrElse(p) { 1 })
         }
@@ -270,7 +273,7 @@ private fun PageItem(book: PdfBook, index: Int, renderWidthPx: Int, heightPx: In
     var bitmap by remember(book, index) { mutableStateOf(book.cached(index)) }
     // The old bitmap stays on screen until the sharper or smaller one is ready.
     LaunchedEffect(book, index, renderWidthPx) {
-        if (bitmap?.width != renderWidthPx) book.render(index, renderWidthPx)?.let { bitmap = it }
+        if (bitmap?.width != book.fitWidth(index, renderWidthPx)) book.render(index, renderWidthPx)?.let { bitmap = it }
     }
     val heightDp = with(LocalDensity.current) { heightPx.toDp() }
     val shown = bitmap

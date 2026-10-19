@@ -3,6 +3,7 @@ package dev.visalan.instastopper.reader
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Pure reader helpers. No Android types, so JVM tests cover them. */
 object ReaderMath {
@@ -41,6 +42,24 @@ object ReaderMath {
     /** Render width for a page, capped so one zoomed bitmap stays near 16 MB. */
     fun renderWidth(widthPx: Int, zoom: Float, capPx: Int = 2048): Int =
         min(widthPx * renderScale(zoom), max(widthPx, capPx))
+
+    /**
+     * Narrows [widthPx] for an unusually tall or large page, so its bitmap stays under [maxPixels]
+     * and no side passes [maxSidePx], the texture limit on many phones. Normal pages come back unchanged.
+     */
+    fun fitWidth(
+        pageWidth: Int,
+        pageHeight: Int,
+        widthPx: Int,
+        maxPixels: Long = 2048L * 3072,
+        maxSidePx: Int = 4096,
+    ): Int {
+        if (pageWidth <= 0 || pageHeight <= 0 || widthPx <= 0) return max(1, widthPx)
+        val height = pageHeightPx(pageWidth, pageHeight, widthPx).toDouble()
+        val byArea = widthPx * sqrt(maxPixels / (widthPx * height))
+        val bySide = widthPx * maxSidePx / height
+        return max(1, minOf(widthPx.toDouble(), byArea, bySide, maxSidePx.toDouble()).toInt())
+    }
 
     /** Bitmap cache gets about an eighth of the heap. */
     fun cacheBudgetBytes(maxMemory: Long): Int = (maxMemory / 8).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()

@@ -1,13 +1,12 @@
 package dev.visalan.instastopper.overlay
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
-import dev.visalan.instastopper.ui.theme.PaletteInt
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.InputFilter
 import android.text.InputType
+import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.Menu
@@ -21,6 +20,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.visalan.instastopper.ui.theme.PaletteInt
 
 /**
  * Full-screen accessibility overlay. It swallows every touch.

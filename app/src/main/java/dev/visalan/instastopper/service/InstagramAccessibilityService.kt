@@ -6,34 +6,35 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import dev.visalan.instastopper.BuildConfig
-import dev.visalan.instastopper.snapshot.NodeInfoAdapter
-import dev.visalan.instastopper.snapshot.scrubbed
-import java.io.File
-import android.os.Handler
-import android.os.Looper
+import dev.visalan.instastopper.MainActivity
 import dev.visalan.instastopper.audio.AudioFocusController
 import dev.visalan.instastopper.detector.ReelDetector
 import dev.visalan.instastopper.engine.GuardEffect
 import dev.visalan.instastopper.engine.GuardEngine
 import dev.visalan.instastopper.engine.GuardEvent
 import dev.visalan.instastopper.engine.GuardState
-import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.engine.PersistedGuard
 import dev.visalan.instastopper.engine.Protection
+import dev.visalan.instastopper.overlay.BlockOverlay
 import dev.visalan.instastopper.persistence.GuardStore
-import dev.visalan.instastopper.MainActivity
+import dev.visalan.instastopper.snapshot.NodeInfoAdapter
+import dev.visalan.instastopper.snapshot.scrubbed
+import dev.visalan.instastopper.stats.StatsDatabase
+import dev.visalan.instastopper.stats.StatsRecorder
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import dev.visalan.instastopper.stats.StatsDatabase
-import dev.visalan.instastopper.stats.StatsRecorder
-import java.util.concurrent.Executors
 
 class InstagramAccessibilityService : AccessibilityService() {
 
@@ -50,8 +51,12 @@ class InstagramAccessibilityService : AccessibilityService() {
     /** One thread keeps stat writes in the order the engine emitted them. */
     private val statsExecutor = Executors.newSingleThreadExecutor()
 
+    /** Writes that arrive after shutdown are dropped, since the service is already gone. */
     private fun statsWrite(block: suspend () -> Unit) {
-        statsExecutor.execute { runBlocking { block() } }
+        try {
+            statsExecutor.execute { runBlocking { block() } }
+        } catch (_: RejectedExecutionException) {
+        }
     }
 
     private var evaluatePending = false
@@ -59,6 +64,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         evaluatePending = false
         evaluate()
     }
+
+    private val hideOverlayRunnable = Runnable { overlay.hide() }
 
     private var instagramForeground = false
     private var ticking = false
@@ -70,6 +77,10 @@ class InstagramAccessibilityService : AccessibilityService() {
      */
     private val tickRunnable = object : Runnable {
         override fun run() {
+            if (!guarding()) {
+                ticking = false
+                return
+            }
             evaluate()
             if (!instagramForeground) {
                 ticking = false
@@ -162,13 +173,14 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        // Stop the protection collector first, so it cannot post more work behind the cleanup.
+        ioScope.cancel()
         handler.removeCallbacksAndMessages(null)
         if (::stats.isInitialized) {
             val now = System.currentTimeMillis()
             statsWrite { stats.endSession(now) }
         }
         statsExecutor.shutdown()
-        ioScope.cancel()
         instagramForeground = false
         if (::overlay.isInitialized) overlay.hide()
         if (::audioFocus.isInitialized) audioFocus.release()
@@ -191,8 +203,12 @@ class InstagramAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || evaluatePending) return
+        // Paused or off, there is nothing to guard, so the screen is not read at all.
+        if (!guarding()) return
         scheduleEvaluate(THROTTLE_MS)
     }
+
+    private fun guarding() = protection.effective(System.currentTimeMillis()) == Protection.Active
 
     private fun scheduleEvaluate(delayMs: Long) {
         handler.removeCallbacks(evaluateRunnable)
@@ -236,7 +252,7 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatch(event: GuardEvent) {
-        if (protection.effective(System.currentTimeMillis()) != Protection.Active) {
+        if (!guarding()) {
             suspendGuard()
             return
         }
@@ -247,11 +263,17 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private fun perform(effect: GuardEffect) {
         when (effect) {
-            is GuardEffect.ShowOverlay -> overlay.show(effect.phrase)
+            is GuardEffect.ShowOverlay -> {
+                handler.removeCallbacks(hideOverlayRunnable)
+                overlay.show(effect.phrase)
+            }
             GuardEffect.ShowPhraseError -> overlay.showError()
             is GuardEffect.PersistGuardState ->
                 ioScope.launch { guardStore.save(PersistedGuard(effect.passUntil)) }
-            GuardEffect.HideOverlay -> overlay.hide()
+            // During Read book the overlay stays up while the library starts, so the reel never shows.
+            GuardEffect.HideOverlay ->
+                if (state is GuardState.OpeningBook) handler.postDelayed(hideOverlayRunnable, BOOK_HANDOFF_MS)
+                else overlay.hide()
             GuardEffect.RequestAudioFocus -> audioFocus.request()
             GuardEffect.ReleaseAudioFocus -> audioFocus.release()
             GuardEffect.PressBack -> {
@@ -309,5 +331,6 @@ class InstagramAccessibilityService : AccessibilityService() {
         private const val THROTTLE_MS = 300L
         private const val RECHECK_MS = 600L
         private const val TICK_MS = 5_000L
+        private const val BOOK_HANDOFF_MS = 400L
     }
 }
