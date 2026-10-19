@@ -62,8 +62,9 @@ abstract class StatsDatabase : RoomDatabase() {
 
         fun get(context: Context): StatsDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, StatsDatabase::class.java, "stats.db")
-                // v2 added lastSeenAt. Test builds shipped v1, so reset stats rather than crash on open.
-                .fallbackToDestructiveMigration()
+                // v2 added lastSeenAt. Only the v1 test builds reset. Any later version needs a real migration,
+                // so a schema change can never wipe Reels history without anyone noticing.
+                .fallbackToDestructiveMigrationFrom(1)
                 .build().also { instance = it }
         }
     }
