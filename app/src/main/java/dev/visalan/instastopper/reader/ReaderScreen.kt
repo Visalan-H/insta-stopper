@@ -119,6 +119,9 @@ fun ReaderScreen(
         )
 
         fun position(): Pair<Int, Float> {
+            // The last page can never scroll its top off screen, so the end of the book counts as its bottom.
+            val laidOut = listState.layoutInfo.totalItemsCount > 0
+            if (laidOut && !listState.canScrollForward) return (book.pageCount - 1) to 1f
             val p = listState.firstVisibleItemIndex
             return p to ReaderMath.offsetFraction(listState.firstVisibleItemScrollOffset, heightsPx.getOrElse(p) { 1 })
         }
