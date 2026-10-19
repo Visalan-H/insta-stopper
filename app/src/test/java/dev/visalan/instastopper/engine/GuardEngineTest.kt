@@ -53,6 +53,46 @@ class GuardEngineTest {
         )
     }
 
+    @Test fun readTappedHidesOverlayOpensBookAndKeepsFocus() {
+        val (state, effects) = run(blocked, GuardEvent.ReadTapped)
+        assertEquals(GuardState.OpeningBook(now), state)
+        assertEquals(listOf(GuardEffect.HideOverlay, GuardEffect.OpenBook), effects)
+    }
+
+    @Test fun reelShownBeforeTimeoutDoesNothingWhileOpeningBook() {
+        val opening = GuardState.OpeningBook(now)
+        now += GuardEngine.OPEN_BOOK_TIMEOUT_MS - 1
+        val (state, effects) = run(opening, GuardEvent.ReelScreenShown)
+        assertEquals(opening, state)
+        assertEquals(emptyList<GuardEffect>(), effects)
+    }
+
+    @Test fun reelShownAfterTimeoutFallsBackToLeaving() {
+        val opening = GuardState.OpeningBook(now)
+        now += GuardEngine.OPEN_BOOK_TIMEOUT_MS
+        val (state, effects) = run(opening, GuardEvent.ReelScreenShown)
+        assertEquals(GuardState.Leaving(1, now), state)
+        assertEquals(listOf<GuardEffect>(GuardEffect.PressBack), effects)
+    }
+
+    @Test fun fallbackLeavingRetriesBackLikeLeave() {
+        val opening = GuardState.OpeningBook(now)
+        now += GuardEngine.OPEN_BOOK_TIMEOUT_MS
+        val (leaving, _) = run(opening, GuardEvent.ReelScreenShown)
+        now += GuardEngine.BACK_SETTLE_MS
+        val (state, effects) = run(leaving, GuardEvent.ReelScreenShown)
+        assertEquals(GuardState.Leaving(2, now), state)
+        assertEquals(listOf<GuardEffect>(GuardEffect.PressBack), effects)
+    }
+
+    @Test fun openingBookEndsInIdleAndReleasesFocus() {
+        for (end in listOf(GuardEvent.ReelScreenGone, GuardEvent.InstagramLeftForeground, GuardEvent.ScreenOff)) {
+            val (state, effects) = run(GuardState.OpeningBook(now), end)
+            assertEquals("$end", GuardState.Idle, state)
+            assertEquals("$end", listOf<GuardEffect>(GuardEffect.ReleaseAudioFocus), effects)
+        }
+    }
+
     @Test fun reelGoneAfterBackReleasesFocus() {
         val (state, effects) = run(GuardState.Leaving(1, now), GuardEvent.ReelScreenGone)
         assertEquals(GuardState.Idle, state)
@@ -245,6 +285,19 @@ class GuardEngineStatsTest {
     @Test fun leaveRecordsLeft() {
         val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenShown, GuardEvent.LeaveTapped)
         assertTrue(GuardEffect.RecordStat(StatKind.LEFT, now) in effects)
+    }
+
+    @Test fun readTappedRecordsReadInsteadNotLeft() {
+        val (_, effects) = run(GuardState.Idle, GuardEvent.ReelScreenShown, GuardEvent.ReadTapped)
+        assertTrue(GuardEffect.RecordStat(StatKind.READ_INSTEAD, now) in effects)
+        assertTrue(GuardEffect.RecordStat(StatKind.LEFT, now) !in effects)
+    }
+
+    @Test fun readTappedClosesSessionOnlyWhenInstagramLeaves() {
+        val (_, afterTap) = run(GuardState.Idle, GuardEvent.ReelScreenShown, GuardEvent.ReadTapped)
+        assertEquals(0, afterTap.count { it is GuardEffect.ReelSessionEnded })
+        val (_, afterLeave) = run(GuardState.OpeningBook(now), GuardEvent.InstagramLeftForeground)
+        assertEquals(1, afterLeave.count { it is GuardEffect.ReelSessionEnded })
     }
 
     @Test fun correctPhraseRecordsTypedPast() {

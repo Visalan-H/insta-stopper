@@ -8,7 +8,14 @@ data class StatEventRecord(val kind: StatKind, val at: Long)
 /** [endAt] is null while the session is still open. */
 data class ReelSessionRecord(val startAt: Long, val endAt: Long?)
 
-data class DayStats(val reelMinutes: Long, val blocked: Int, val left: Int, val typedPast: Int)
+data class DayStats(
+    val reelMinutes: Long,
+    val blocked: Int,
+    val left: Int,
+    val typedPast: Int,
+    val readInstead: Int = 0,
+    val readingMinutes: Long = 0,
+)
 
 data class PeriodReport(val days: List<Pair<LocalDate, DayStats>>, val totals: DayStats)
 
@@ -28,18 +35,21 @@ object StatsReport {
         events: List<StatEventRecord>,
         sessions: List<ReelSessionRecord>,
         now: Long,
+        readingSessions: List<ReelSessionRecord> = emptyList(),
     ): DayStats {
         val inPeriod = events.filter { it.at >= period.startMs && it.at < period.endMs }
-        val reelMs = sessions.sumOf { s ->
+        fun clippedMs(list: List<ReelSessionRecord>) = list.sumOf { s ->
             val from = maxOf(s.startAt, period.startMs)
             val to = minOf(s.endAt ?: now, period.endMs)
             maxOf(0L, to - from)
         }
         return DayStats(
-            reelMinutes = reelMs / 60_000,
+            reelMinutes = clippedMs(sessions) / 60_000,
             blocked = inPeriod.count { it.kind == StatKind.BLOCKED },
             left = inPeriod.count { it.kind == StatKind.LEFT },
             typedPast = inPeriod.count { it.kind == StatKind.TYPED_PAST },
+            readInstead = inPeriod.count { it.kind == StatKind.READ_INSTEAD },
+            readingMinutes = clippedMs(readingSessions) / 60_000,
         )
     }
 
@@ -72,11 +82,12 @@ object StatsReport {
         events: List<StatEventRecord>,
         sessions: List<ReelSessionRecord>,
         now: Long,
+        readingSessions: List<ReelSessionRecord> = emptyList(),
     ): PeriodReport {
         val days = (0 until dayCount).map { firstDay.plusDays(it.toLong()) }
-        val perDay = days.map { it to forDay(it, zone, events, sessions, now) }
+        val perDay = days.map { it to forDay(it, zone, events, sessions, now, readingSessions) }
         val whole = spanOf(firstDay, firstDay.plusDays(dayCount.toLong()), zone)
-        return PeriodReport(perDay, forPeriod(whole, events, sessions, now))
+        return PeriodReport(perDay, forPeriod(whole, events, sessions, now, readingSessions))
     }
 
     fun weekBuckets(
@@ -85,9 +96,10 @@ object StatsReport {
         events: List<StatEventRecord>,
         sessions: List<ReelSessionRecord>,
         now: Long,
+        readingSessions: List<ReelSessionRecord> = emptyList(),
     ): PeriodReport {
         val monday = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-        return buckets(monday, 7, zone, events, sessions, now)
+        return buckets(monday, 7, zone, events, sessions, now, readingSessions)
     }
 
     fun monthBuckets(
@@ -96,7 +108,8 @@ object StatsReport {
         events: List<StatEventRecord>,
         sessions: List<ReelSessionRecord>,
         now: Long,
-    ): PeriodReport = buckets(date.withDayOfMonth(1), date.lengthOfMonth(), zone, events, sessions, now)
+        readingSessions: List<ReelSessionRecord> = emptyList(),
+    ): PeriodReport = buckets(date.withDayOfMonth(1), date.lengthOfMonth(), zone, events, sessions, now, readingSessions)
 
     fun forDay(
         date: LocalDate,
@@ -104,5 +117,6 @@ object StatsReport {
         events: List<StatEventRecord>,
         sessions: List<ReelSessionRecord>,
         now: Long,
-    ): DayStats = forPeriod(dayPeriod(date, zone), events, sessions, now)
+        readingSessions: List<ReelSessionRecord> = emptyList(),
+    ): DayStats = forPeriod(dayPeriod(date, zone), events, sessions, now, readingSessions)
 }

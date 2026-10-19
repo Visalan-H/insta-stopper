@@ -13,6 +13,7 @@ sealed interface GuardEvent {
     data object InstagramLeftForeground : GuardEvent
     data object ScreenOff : GuardEvent
     data object LeaveTapped : GuardEvent
+    data object ReadTapped : GuardEvent
     data class PhraseSubmitted(val text: String) : GuardEvent
     data class Tick(val now: Long) : GuardEvent
 }
@@ -22,6 +23,7 @@ sealed interface GuardEffect {
     data object HideOverlay : GuardEffect
     data object PressBack : GuardEffect
     data object PressHome : GuardEffect
+    data object OpenBook : GuardEffect
     data object RequestAudioFocus : GuardEffect
     data object ReleaseAudioFocus : GuardEffect
     data object ShowPhraseError : GuardEffect
@@ -39,6 +41,9 @@ sealed interface GuardState {
 
     /** Leave was tapped. Back was pressed [backAttempts] times, the last at [lastBackAt]. */
     data class Leaving(val backAttempts: Int, val lastBackAt: Long) : GuardState
+
+    /** Read book was tapped at [at]. The reader is starting. A reel still up after the timeout means it failed. */
+    data class OpeningBook(val at: Long) : GuardState
 
     /** A typed phrase bought time until [until]. [reelShowing] says whether a reel is on screen now. */
     data class Passed(val until: Long, val reelShowing: Boolean) : GuardState
@@ -72,6 +77,9 @@ class GuardEngine(
         if (before is GuardState.Blocked && event == GuardEvent.LeaveTapped) {
             out += GuardEffect.RecordStat(StatKind.LEFT, now)
         }
+        if (before is GuardState.Blocked && event == GuardEvent.ReadTapped) {
+            out += GuardEffect.RecordStat(StatKind.READ_INSTEAD, now)
+        }
         if (before is GuardState.Blocked && event is GuardEvent.PhraseSubmitted &&
             after.state is GuardState.Passed
         ) {
@@ -91,6 +99,7 @@ class GuardEngine(
         GuardState.Idle -> whenIdle(state, event)
         is GuardState.Blocked -> whenBlocked(state, event)
         is GuardState.Leaving -> whenLeaving(state, event)
+        is GuardState.OpeningBook -> whenOpeningBook(state, event)
         is GuardState.Passed -> whenPassed(state, event)
     }
 
@@ -117,6 +126,11 @@ class GuardEngine(
             GuardState.Leaving(backAttempts = 1, lastBackAt = clock.nowMs()),
             // Keep audio focus until the reel is gone, or Instagram resumes the sound mid-exit.
             listOf(GuardEffect.HideOverlay, GuardEffect.PressBack),
+        )
+        GuardEvent.ReadTapped -> Transition(
+            GuardState.OpeningBook(clock.nowMs()),
+            // Same as Leave: hold audio focus until Instagram is gone.
+            listOf(GuardEffect.HideOverlay, GuardEffect.OpenBook),
         )
         is GuardEvent.PhraseSubmitted ->
             if (Phrases.matches(event.text, state.phrase)) {
@@ -162,6 +176,23 @@ class GuardEngine(
         else -> Transition(state)
     }
 
+    private fun whenOpeningBook(state: GuardState.OpeningBook, event: GuardEvent): Transition = when (event) {
+        GuardEvent.ReelScreenShown ->
+            if (clock.nowMs() - state.at < OPEN_BOOK_TIMEOUT_MS) {
+                Transition(state)
+            } else {
+                // The reader never came up. Leave the reel the usual way.
+                Transition(
+                    GuardState.Leaving(backAttempts = 1, lastBackAt = clock.nowMs()),
+                    listOf(GuardEffect.PressBack),
+                )
+            }
+        GuardEvent.ReelScreenGone,
+        GuardEvent.InstagramLeftForeground,
+        GuardEvent.ScreenOff -> Transition(GuardState.Idle, listOf(GuardEffect.ReleaseAudioFocus))
+        else -> Transition(state)
+    }
+
     private fun retryBack(state: GuardState.Leaving): Transition {
         val now = clock.nowMs()
         // The screen has not had time to react to the last Back yet.
@@ -179,6 +210,7 @@ class GuardEngine(
     companion object {
         const val MAX_BACK_ATTEMPTS = 3
         const val BACK_SETTLE_MS = 400L
+        const val OPEN_BOOK_TIMEOUT_MS = 2_000L
         const val PASS_MS = 5 * 60 * 1000L
     }
 }
