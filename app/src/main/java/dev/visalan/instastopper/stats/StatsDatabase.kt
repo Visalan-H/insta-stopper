@@ -53,7 +53,7 @@ interface StatsDao {
     fun sessionsOverlapping(from: Long, to: Long): Flow<List<ReelSessionEntity>>
 }
 
-@Database(entities = [StatEventEntity::class, ReelSessionEntity::class], version = 2, exportSchema = false)
+@Database(entities = [StatEventEntity::class, ReelSessionEntity::class], version = 2, exportSchema = true)
 abstract class StatsDatabase : RoomDatabase() {
     abstract fun dao(): StatsDao
 
