@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -17,15 +18,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.Text
-import dev.visalan.instastopper.library.BookImporter
 import androidx.lifecycle.lifecycleScope
 import dev.visalan.instastopper.MainActivity
+import dev.visalan.instastopper.library.BookImporter
 import dev.visalan.instastopper.library.LibraryDao
 import dev.visalan.instastopper.library.LibraryDatabase
 import dev.visalan.instastopper.library.ReadingSessionEntity
 import dev.visalan.instastopper.ui.theme.InstaStopperTheme
 import dev.visalan.instastopper.ui.theme.Palette
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executors
 
 /**
  * Shows one PDF from the library and saves the reading position as you go.
@@ -112,19 +112,8 @@ class ReaderActivity : ComponentActivity() {
         load(intent)
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        load(intent)
-    }
-
+    /** Each book opens in its own activity, so this runs once, from onCreate. */
     private fun load(intent: Intent) {
-        flushProgress()
-        endSession()
-        currentUri = null
-        val old = (state as? UiState.Ready)?.book
-        state = UiState.Loading
-        old?.close(executor)
         lifecycleScope.launch {
             val extra = intent.getStringExtra(EXTRA_BOOK_URI)
             val entity = if (extra != null) dao.book(extra) else dao.lastOpened()
