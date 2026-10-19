@@ -270,7 +270,7 @@ private fun PageItem(book: PdfBook, index: Int, renderWidthPx: Int, heightPx: In
     var bitmap by remember(book, index) { mutableStateOf(book.cached(index)) }
     // The old bitmap stays on screen until the sharper or smaller one is ready.
     LaunchedEffect(book, index, renderWidthPx) {
-        if (bitmap?.width != renderWidthPx) book.render(index, renderWidthPx)?.let { bitmap = it }
+        if (bitmap?.width != book.fitWidth(index, renderWidthPx)) book.render(index, renderWidthPx)?.let { bitmap = it }
     }
     val heightDp = with(LocalDensity.current) { heightPx.toDp() }
     val shown = bitmap

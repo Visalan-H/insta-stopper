@@ -30,8 +30,15 @@ class PdfBook private constructor(
 
     fun cached(page: Int): Bitmap? = synchronized(cache) { cache.get(page) }
 
-    /** Renders [page] at [widthPx] wide on a white fill. Returns null if the book was closed. */
-    suspend fun render(page: Int, widthPx: Int): Bitmap? {
+    /** The width [page] really renders at for [widthPx]. Narrower only for a huge page. */
+    fun fitWidth(page: Int, widthPx: Int): Int {
+        val (w, h) = pageSizes[page]
+        return ReaderMath.fitWidth(w, h, widthPx)
+    }
+
+    /** Renders [page] about [requestedPx] wide on a white fill. Returns null if the book was closed. */
+    suspend fun render(page: Int, requestedPx: Int): Bitmap? {
+        val widthPx = fitWidth(page, requestedPx)
         cached(page)?.let { if (it.width == widthPx) return it }
         return withContext(dispatcher) {
             if (closed) return@withContext null
