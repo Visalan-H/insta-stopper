@@ -65,6 +65,8 @@ class InstagramAccessibilityService : AccessibilityService() {
         evaluate()
     }
 
+    private val hideOverlayRunnable = Runnable { overlay.hide() }
+
     private var instagramForeground = false
     private var ticking = false
 
@@ -261,11 +263,17 @@ class InstagramAccessibilityService : AccessibilityService() {
 
     private fun perform(effect: GuardEffect) {
         when (effect) {
-            is GuardEffect.ShowOverlay -> overlay.show(effect.phrase)
+            is GuardEffect.ShowOverlay -> {
+                handler.removeCallbacks(hideOverlayRunnable)
+                overlay.show(effect.phrase)
+            }
             GuardEffect.ShowPhraseError -> overlay.showError()
             is GuardEffect.PersistGuardState ->
                 ioScope.launch { guardStore.save(PersistedGuard(effect.passUntil)) }
-            GuardEffect.HideOverlay -> overlay.hide()
+            // During Read book the overlay stays up while the library starts, so the reel never shows.
+            GuardEffect.HideOverlay ->
+                if (state is GuardState.OpeningBook) handler.postDelayed(hideOverlayRunnable, BOOK_HANDOFF_MS)
+                else overlay.hide()
             GuardEffect.RequestAudioFocus -> audioFocus.request()
             GuardEffect.ReleaseAudioFocus -> audioFocus.release()
             GuardEffect.PressBack -> {
@@ -323,5 +331,6 @@ class InstagramAccessibilityService : AccessibilityService() {
         private const val THROTTLE_MS = 300L
         private const val RECHECK_MS = 600L
         private const val TICK_MS = 5_000L
+        private const val BOOK_HANDOFF_MS = 400L
     }
 }

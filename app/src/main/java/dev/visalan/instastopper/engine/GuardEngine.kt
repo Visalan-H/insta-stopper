@@ -129,8 +129,9 @@ class GuardEngine(
         )
         GuardEvent.ReadTapped -> Transition(
             GuardState.OpeningBook(clock.nowMs()),
-            // Same as Leave: hold audio focus until Instagram is gone.
-            listOf(GuardEffect.HideOverlay, GuardEffect.OpenBook),
+            // The library starts before the overlay goes, so the reel never shows in between.
+            // Same as Leave, audio focus stays until Instagram is gone.
+            listOf(GuardEffect.OpenBook, GuardEffect.HideOverlay),
         )
         is GuardEvent.PhraseSubmitted ->
             if (Phrases.matches(event.text, state.phrase)) {
