@@ -145,12 +145,24 @@ fun ReaderScreen(
             Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            barVisible = !barVisible
-                            onInteraction()
-                        },
-                    )
+                    // A tap toggles the bars. A drag, a pinch, or a tap a bar already handled does not.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var tap = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.size > 1) tap = false
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false
+                            if (!change.pressed) {
+                                if (tap && !change.isConsumed) {
+                                    barVisible = !barVisible
+                                    onInteraction()
+                                }
+                                break
+                            }
+                        }
+                    }
                 }
                 .pointerInput(Unit) {
                     // Two fingers zoom. One finger pans sideways while zoomed and leaves the list to scroll up and down.

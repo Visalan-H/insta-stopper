@@ -21,3 +21,33 @@ fun progressFraction(page: Int, offset: Float, pageCount: Int): Float =
 /** "Page X of Y", one-based. */
 fun pageLabel(page: Int, pageCount: Int): String =
     "Page ${(page + 1).coerceIn(1, maxOf(pageCount, 1))} of $pageCount"
+
+private val SITE = Regex("""(?i)\b(?:www\.)?[a-z0-9-]+\.(?:com|org|net|io|in|to|me)\b""")
+private val EMPTY_BRACKETS = Regex("""[(\[{]\s*[)\]}]""")
+private val SPACES = Regex("""\s+""")
+private val BY_AUTHOR = Regex("""(?i)^(.+?)\s+by\s+\S+(?:\s+\S+){0,3}$""")
+private val SMALL_WORDS = setOf(
+    "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "vs", "with",
+)
+
+/**
+ * Tidies a download-style name into a readable title: underscores become spaces, site tags such as
+ * "OceanofPDF.com" go, a trailing "by Author" goes when the title before it has three or more words,
+ * and an all-lowercase result gets title case.
+ */
+fun cleanTitle(raw: String): String {
+    var t = raw.replace('_', ' ').replace('+', ' ')
+    t = SITE.replace(t, " ")
+    t = EMPTY_BRACKETS.replace(t, " ")
+    t = SPACES.replace(t, " ").trim().trim('-', '.', ',', ' ', '\u2013')
+    BY_AUTHOR.find(t)?.let { m ->
+        val head = m.groupValues[1].trim().trimEnd('-', ',', ' ')
+        if (head.split(' ').size >= 3) t = head
+    }
+    if (t.none { it.isUpperCase() }) {
+        t = t.split(' ').mapIndexed { i, w ->
+            if (i > 0 && w in SMALL_WORDS) w else w.replaceFirstChar { it.uppercase() }
+        }.joinToString(" ")
+    }
+    return t.ifEmpty { raw.trim().ifEmpty { "Untitled" } }
+}

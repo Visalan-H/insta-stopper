@@ -15,7 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
+import dev.visalan.instastopper.library.BookImporter
 import androidx.lifecycle.lifecycleScope
 import dev.visalan.instastopper.MainActivity
 import dev.visalan.instastopper.library.LibraryDao
@@ -71,7 +74,10 @@ class ReaderActivity : ComponentActivity() {
             InstaStopperTheme {
                 val invert by prefs.invertPages.collectAsState(initial = true)
                 when (val s = state) {
-                    UiState.Loading -> Box(Modifier.fillMaxSize().background(Palette.Background))
+                    UiState.Loading -> Box(Modifier.fillMaxSize().background(Palette.Background), contentAlignment = Alignment.Center) {
+                        // Big books take a moment while every page size is read.
+                        Text("Opening...", color = Palette.TextSecondary)
+                    }
                     is UiState.Ready -> key(s.book) {
                         ReaderScreen(
                             title = s.title,
@@ -94,6 +100,7 @@ class ReaderActivity : ComponentActivity() {
                         primaryLabel = "Remove from library",
                         onPrimary = {
                             appScope.launch { dao.remove(s.uri) }
+                            BookImporter(this@ReaderActivity, dao).release(s.uri)
                             finish()
                         },
                         backLabel = "Back",

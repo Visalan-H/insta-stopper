@@ -33,4 +33,20 @@ class BookTextTest {
         assertEquals("Page 1 of 10", pageLabel(0, 10))
         assertEquals("Page 10 of 10", pageLabel(9, 10))
     }
+
+    @Test fun `clean title tidies download names`() {
+        assertEquals(
+            "The Power of Your Subconscious Mind - Joseph Murphy",
+            cleanTitle("_OceanofPDF.com_The_Power_of_Your_Subconscious_Mind_-_Joseph_Murphy"),
+        )
+        assertEquals("Rich Dad Poor Dad", cleanTitle("rich_dad_poor_dad_by_robert_t-_kiyosaki"))
+        assertEquals("Harry Potter", cleanTitle("Harry Potter (z-lib.org)"))
+        assertEquals("48lawsofpower", cleanTitle("48lawsofpower"))
+    }
+
+    @Test fun `clean title keeps short titles with by and existing casing`() {
+        assertEquals("Stand by Me", cleanTitle("Stand by Me"))
+        assertEquals("Atomic Habits", cleanTitle("Atomic Habits"))
+        assertEquals("Untitled", cleanTitle("  "))
+    }
 }
