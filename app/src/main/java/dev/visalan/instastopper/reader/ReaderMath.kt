@@ -28,12 +28,19 @@ object ReaderMath {
     fun clampPage(page: Int, pageCount: Int): Int =
         if (pageCount <= 0) 0 else min(max(page, 0), pageCount - 1)
 
+    /** Slider position to a page index. Rounds to the nearest page and stays inside the book. */
+    fun sliderToPage(value: Float, pageCount: Int): Int = clampPage(value.roundToInt(), pageCount)
+
     /** One-based label such as "12 / 300". */
     fun pageLabel(page: Int, pageCount: Int): String =
         "${clampPage(page, pageCount) + 1} / $pageCount"
 
     /** Pages render at twice the width once zoomed past 1.5x, so text stays sharp. Higher costs too much memory. */
     fun renderScale(zoom: Float): Int = if (zoom >= 1.5f) 2 else 1
+
+    /** Render width for a page, capped so one zoomed bitmap stays near 16 MB. */
+    fun renderWidth(widthPx: Int, zoom: Float, capPx: Int = 2048): Int =
+        min(widthPx * renderScale(zoom), max(widthPx, capPx))
 
     /** Bitmap cache gets about an eighth of the heap. */
     fun cacheBudgetBytes(maxMemory: Long): Int = (maxMemory / 8).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()

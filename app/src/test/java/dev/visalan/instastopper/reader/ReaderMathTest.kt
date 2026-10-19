@@ -60,4 +60,19 @@ class ReaderMathTest {
         assertEquals(2, ReaderMath.renderScale(1.5f))
         assertEquals(2, ReaderMath.renderScale(4f))
     }
+
+    @Test fun `slider value rounds to the nearest page inside the book`() {
+        assertEquals(0, ReaderMath.sliderToPage(0.4f, 300))
+        assertEquals(1, ReaderMath.sliderToPage(0.6f, 300))
+        assertEquals(299, ReaderMath.sliderToPage(999f, 300))
+        assertEquals(0, ReaderMath.sliderToPage(-3f, 300))
+    }
+
+    @Test fun `zoomed render width is capped but never below screen width`() {
+        assertEquals(1080, ReaderMath.renderWidth(1080, 1f))
+        assertEquals(2048, ReaderMath.renderWidth(1080, 3f))
+        assertEquals(1440, ReaderMath.renderWidth(1440, 1f))
+        assertEquals(2048, ReaderMath.renderWidth(1440, 3f))
+        assertEquals(2560, ReaderMath.renderWidth(2560, 3f))
+    }
 }

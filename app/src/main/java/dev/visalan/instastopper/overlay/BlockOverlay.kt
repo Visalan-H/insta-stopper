@@ -75,31 +75,33 @@ class BlockOverlay(
         }
         val title = TextView(context).apply {
             text = "You said no reels."
-            textSize = 28f
+            textSize = 32f
             setTextColor(PaletteInt.TEXT_PRIMARY)
             gravity = Gravity.CENTER
         }
-        val leave = Button(context).apply {
-            stylePrimary()
-            text = "Leave Reels"
-            setOnClickListener { onLeave() }
-        }
         val read = Button(context).apply {
-            styleOutlined()
+            stylePrimary()
             text = "Read book"
             setOnClickListener { onRead() }
         }
-        val keepWatching = Button(context).apply {
+        val leave = Button(context).apply {
             styleOutlined()
+            text = "Leave Reels"
+            setOnClickListener { onLeave() }
+        }
+        val keepWatching = Button(context).apply {
+            styleQuiet()
             text = "Keep watching"
         }
 
         val phraseText = TextView(context).apply {
-            text = "Type this to keep watching:\n$phrase"
+            text = "Type this to keep watching\n\n$phrase"
             textSize = 18f
             setLineSpacing(0f, 1.2f)
             setTextColor(PaletteInt.TEXT_PRIMARY)
             gravity = Gravity.CENTER
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(PaletteInt.SURFACE, PaletteInt.OUTLINE)
         }
         val field = EditText(context).apply {
             setTextColor(PaletteInt.TEXT_PRIMARY)
@@ -138,11 +140,8 @@ class BlockOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.GONE
-            addView(phraseText, wrap())
-            addView(
-                field,
-                LinearLayout.LayoutParams(dp(280), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) },
-            )
+            addView(phraseText, wide())
+            addView(field, wide().apply { topMargin = dp(12) })
             addView(error, wrap().apply { topMargin = dp(8) })
             addView(submit, button().apply { topMargin = dp(12) })
         }
@@ -159,11 +158,11 @@ class BlockOverlay(
         errorView = error
         input = field
 
-        content.addView(title, wrap())
-        content.addView(leave, button().apply { topMargin = dp(32) })
-        content.addView(read, button().apply { topMargin = dp(12) })
-        content.addView(keepWatching, button().apply { topMargin = dp(12) })
-        content.addView(entry, wrap().apply { topMargin = dp(24) })
+        content.addView(title, wide())
+        content.addView(read, button().apply { topMargin = dp(40) })
+        content.addView(leave, button().apply { topMargin = dp(12) })
+        content.addView(keepWatching, button().apply { topMargin = dp(24) })
+        content.addView(entry, wide().apply { topMargin = dp(24) })
 
         return FrameLayout(context).apply {
             setBackgroundColor(PaletteInt.OVERLAY_BACKGROUND)
@@ -173,10 +172,10 @@ class BlockOverlay(
             addView(
                 content,
                 FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER,
-                ),
+                ).apply { setMargins(dp(24), dp(24), dp(24), dp(24)) },
             )
         }
     }
@@ -216,7 +215,21 @@ class BlockOverlay(
         background = rounded(PaletteInt.BACKGROUND, PaletteInt.OUTLINE)
     }
 
-    private fun button() = LinearLayout.LayoutParams(dp(280), dp(52))
+    /** Text only, so the way back to Reels stays visible but never competes with the other two. */
+    private fun Button.styleQuiet() {
+        isAllCaps = false
+        textSize = 16f
+        stateListAnimator = null
+        setTextColor(PaletteInt.TEXT_SECONDARY)
+        background = null
+    }
+
+    private fun button() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
+
+    private fun wide() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    )
 
     private fun wrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,

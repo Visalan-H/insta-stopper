@@ -5,21 +5,21 @@ import androidx.compose.ui.graphics.Color
 /** Soft monochrome palette. No pure black, no pure white, no accent colours. */
 object Palette {
     val Background = Color(0xFF121212)
-    val Surface = Color(0xFF1C1C1C)
-    val Outline = Color(0xFF2C2C2C)
-    val TextPrimary = Color(0xFFE6E6E6)
-    val TextSecondary = Color(0xFF9A9A9A)
-    val TextDisabled = Color(0xFF5C5C5C)
+    val Surface = Color(0xFF262626)
+    val Outline = Color(0xFF444444)
+    val TextPrimary = Color(0xFFEDEDED)
+    val TextSecondary = Color(0xFFB8B8B8)
+    val TextDisabled = Color(0xFF777777)
 }
 
 /** Same values as [Palette] for plain Android views such as the block overlay. */
 object PaletteInt {
     const val BACKGROUND = 0xFF121212.toInt()
-    const val SURFACE = 0xFF1C1C1C.toInt()
-    const val OUTLINE = 0xFF2C2C2C.toInt()
-    const val TEXT_PRIMARY = 0xFFE6E6E6.toInt()
-    const val TEXT_SECONDARY = 0xFF9A9A9A.toInt()
-    const val TEXT_DISABLED = 0xFF5C5C5C.toInt()
+    const val SURFACE = 0xFF262626.toInt()
+    const val OUTLINE = 0xFF444444.toInt()
+    const val TEXT_PRIMARY = 0xFFEDEDED.toInt()
+    const val TEXT_SECONDARY = 0xFFB8B8B8.toInt()
+    const val TEXT_DISABLED = 0xFF777777.toInt()
     /** Background at about 96% opacity. */
     const val OVERLAY_BACKGROUND = 0xF5121212.toInt()
 }

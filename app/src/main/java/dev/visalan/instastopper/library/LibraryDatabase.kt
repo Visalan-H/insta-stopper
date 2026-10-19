@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** A PDF the user added. [uri] is a document URI the app holds a persistable read grant for. */
@@ -82,15 +84,30 @@ interface LibraryDao {
 }
 
 /** Kept apart from stats.db so a stats schema reset never wipes reading progress. */
-@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 1, exportSchema = false)
+@Database(entities = [BookEntity::class, ReadingSessionEntity::class], version = 2, exportSchema = false)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao
 
     companion object {
         @Volatile private var instance: LibraryDatabase? = null
 
+        /** Early builds shipped version 1 with and without lastSeenAt, so add the column only if it is missing. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val hasColumn = db.query("PRAGMA table_info(reading_session)").use { c ->
+                    val name = c.getColumnIndexOrThrow("name")
+                    generateSequence { if (c.moveToNext()) c.getString(name) else null }.any { it == "lastSeenAt" }
+                }
+                if (!hasColumn) {
+                    db.execSQL("ALTER TABLE reading_session ADD COLUMN lastSeenAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE reading_session SET lastSeenAt = startAt")
+                }
+            }
+        }
+
         fun get(context: Context): LibraryDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LibraryDatabase::class.java, "library.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
     }
