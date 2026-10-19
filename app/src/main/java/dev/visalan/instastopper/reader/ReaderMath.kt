@@ -1,0 +1,51 @@
+package dev.visalan.instastopper.reader
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Pure reader helpers. No Android types, so JVM tests cover them. */
+object ReaderMath {
+    /** Height of a page scaled to [widthPx], keeping its aspect ratio. */
+    fun pageHeightPx(pageWidth: Int, pageHeight: Int, widthPx: Int): Int {
+        if (pageWidth <= 0 || pageHeight <= 0 || widthPx <= 0) return max(1, widthPx)
+        return max(1, (widthPx.toLong() * pageHeight / pageWidth.toDouble()).roundToInt())
+    }
+
+    /** How far down a page the viewport top is, from 0 to 1. */
+    fun offsetFraction(offsetPx: Int, heightPx: Int): Float {
+        if (heightPx <= 0) return 0f
+        return (offsetPx.toFloat() / heightPx).coerceIn(0f, 1f)
+    }
+
+    /** Scroll offset in pixels inside a page for a saved fraction. */
+    fun offsetPx(fraction: Float, heightPx: Int): Int {
+        if (heightPx <= 0) return 0
+        return (fraction.coerceIn(0f, 1f) * heightPx).toInt().coerceAtMost(heightPx - 1)
+    }
+
+    /** Keeps a saved page index inside the document. */
+    fun clampPage(page: Int, pageCount: Int): Int =
+        if (pageCount <= 0) 0 else min(max(page, 0), pageCount - 1)
+
+    /** One-based label such as "12 / 300". */
+    fun pageLabel(page: Int, pageCount: Int): String =
+        "${clampPage(page, pageCount) + 1} / $pageCount"
+
+    /** Pages render at twice the width once zoomed past 1.5x, so text stays sharp. Higher costs too much memory. */
+    fun renderScale(zoom: Float): Int = if (zoom >= 1.5f) 2 else 1
+
+    /** Bitmap cache gets about an eighth of the heap. */
+    fun cacheBudgetBytes(maxMemory: Long): Int = (maxMemory / 8).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+}
+
+/** The screen stays on for three minutes after the last scroll or tap. */
+object ScreenOnPolicy {
+    const val IDLE_LIMIT_MS = 3 * 60 * 1000L
+
+    fun remainingMs(nowMs: Long, lastInteractionMs: Long): Long =
+        max(0L, IDLE_LIMIT_MS - (nowMs - lastInteractionMs))
+
+    fun shouldKeepOn(nowMs: Long, lastInteractionMs: Long): Boolean =
+        remainingMs(nowMs, lastInteractionMs) > 0L
+}
