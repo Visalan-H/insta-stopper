@@ -70,6 +70,10 @@ class InstagramAccessibilityService : AccessibilityService() {
      */
     private val tickRunnable = object : Runnable {
         override fun run() {
+            if (!guarding()) {
+                ticking = false
+                return
+            }
             evaluate()
             if (!instagramForeground) {
                 ticking = false
@@ -191,8 +195,12 @@ class InstagramAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || evaluatePending) return
+        // Paused or off, there is nothing to guard, so the screen is not read at all.
+        if (!guarding()) return
         scheduleEvaluate(THROTTLE_MS)
     }
+
+    private fun guarding() = protection.effective(System.currentTimeMillis()) == Protection.Active
 
     private fun scheduleEvaluate(delayMs: Long) {
         handler.removeCallbacks(evaluateRunnable)
@@ -236,7 +244,7 @@ class InstagramAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatch(event: GuardEvent) {
-        if (protection.effective(System.currentTimeMillis()) != Protection.Active) {
+        if (!guarding()) {
             suspendGuard()
             return
         }
